@@ -1082,20 +1082,74 @@
             if (navigator.vibrate) navigator.vibrate(p);
         }
 
-        function playDrumBeat() {
-            if (usesSamples()) {
-                if (sfBuffers[soundEngine === 'retro' ? 'noise' : 'bd'] && audioCtx) {
-                    sfDrum();
-                    return;
-                }
-                loadSfSamples();
+        // 드럼을 칠 때 울리는 순서 (소리 이름, 길이). all 은 쉼표
+        const DRUM_SEQ_TEXT = 'cl 0.05s cl 0.05s cl 0.1s cl 0.1s hh 0.05s hh 0.05s hh 0.1s hh 0.1s bd 0.05s bd 0.05s bd 0.1s bd 0.1s bd 0.1s hh 0.1s cl 0.1s hh 0.1s bd 0.1s hh 0.1s cl 0.1s hh 0.1s bd 0.1s hh 0.1s cl 0.1s hh 0.1s bd 0.1s hh 0.1s cl 0.1s hh 0.1s bd 0.05s bd 0.05s bd 0.1s bd 0.1s bd 0.1s cl 0.05s cl 0.05s cl 0.1s cl 0.1s cl 0.1s cl 0.05s cl 0.05s cl 0.1s cl 0.1s hh 0.05s hh 0.05s hh 0.1s hh 0.1s bd 0.05s bd 0.05s bd 0.1s bd 0.1s bd 0.1s all 0.1s';
+        function parseDrumSeq(text) {
+            const tok = text.trim().split(/\s+/);
+            const out = [];
+            for (let i = 0; i + 1 < tok.length; i += 2) out.push({ k: tok[i], d: parseFloat(tok[i + 1]) });
+            return out;
+        }
+        const DRUM_SEQ = parseDrumSeq(DRUM_SEQ_TEXT);
+        const DRUM_SEQ_LEN = DRUM_SEQ.reduce((a, t) => a + t.d, 0);
+        const DRUM_RETRO_RATE = { bd: 2, cl: 8, hh: 64 };
+        let drumNoiseBuf = null;
+
+        function drumNoiseBuffer() {
+            if (!drumNoiseBuf || drumNoiseBuf.sampleRate !== audioCtx.sampleRate) {
+                const len = Math.floor(audioCtx.sampleRate * 0.5);
+                drumNoiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+                const d = drumNoiseBuf.getChannelData(0);
+                for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
             }
+            return drumNoiseBuf;
+        }
+
+        // 드럼 한 번 치기 (엔진에 따라 샘플, 레트로 노이즈, 일반 노이즈)
+        function drumHit(key, t, d) {
+            const sampleEngine = soundEngine === 'sf2026super';
+            const retro = soundEngine === 'retro';
+            if (sampleEngine) {
+                sfDrumKey(t, key, null);
+            } else if (retro && SF_FILES.noise) {
+                const base = SF_FILES.noise.base;
+                sfPlayKey('noise', base, [[base * (DRUM_RETRO_RATE[key] || 1), 0]], t, d, 1, null);
+            } else {
+                const src = audioCtx.createBufferSource();
+                src.buffer = drumNoiseBuffer();
+                const g = audioCtx.createGain();
+                g.gain.setValueAtTime(0.5, t);
+                g.gain.linearRampToValueAtTime(0.001, t + d);
+                src.connect(g);
+                g.connect(masterGain);
+                src.start(t);
+                src.stop(t + d + 0.02);
+            }
+        }
+
+        function playBangDrum() {
             try {
                 const drum = drumPool[nextDrumIdx];
                 drum.currentTime = 0;
                 drum.play().catch(e => {});
                 nextDrumIdx = (nextDrumIdx + 1) % DRUM_POOL_SIZE;
             } catch (e) {}
+        }
+
+        function playDrumBeat() {
+            if (soundEngine === 'tone') {
+                playBangDrum();
+                return;
+            }
+            initAudio();
+            if (!audioCtx) return;
+            if ((soundEngine === 'sf2026super' || soundEngine === 'retro') && !sfReady) loadSfSamples();
+            let t = audioCtx.currentTime + 0.01;
+            DRUM_SEQ.forEach(step => {
+                const keys = step.k === 'all' ? ['bd', 'cl', 'hh'] : [step.k];
+                keys.forEach(k => drumHit(k, t, step.d));
+                t += step.d;
+            });
         }
 
         function triggerDrumBlast() {
@@ -1412,7 +1466,7 @@
         // 화이트노이즈 드럼 (레트로 엔진 전용)
         function sfDrum(t, rate) {
             if (t === undefined) {
-                if (soundEngine !== 'retro') return sfDrumKey(audioCtx.currentTime + 0.005, 'bd', 0.25, null);
+                if (soundEngine !== 'retro') return sfDrumKey(audioCtx.currentTime + 0.005, 'bd', null);
                 const r = getWorldIdx(gameState.stage) === 1 ? 8 : 1;
                 return sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base * r, 0]], audioCtx.currentTime + 0.005, 0.25, 1, null);
             }
@@ -1420,10 +1474,9 @@
         }
 
         // 자체 개발 엔진 드럼 소리별 길이
-        const SF_DRUM_LEN = { bd: 0.2, cl: 0.1, hh: 0.05 };
-        function sfDrumKey(t, key, len, group) {
+        function sfDrumKey(t, key, group) {
             if (!SF_FILES[key]) return null;
-            return sfPlayKey(key, SF_FILES[key].base, [[SF_FILES[key].base, 0]], t, len || SF_DRUM_LEN[key], 1, group === undefined ? sfSeqSources : group);
+            return sfPlayKey(key, SF_FILES[key].base, [[SF_FILES[key].base, 0]], t, null, 1, group === undefined ? sfSeqSources : group);
         }
 
         // 자체 개발 엔진은 화이트노이즈 대신 드럼 소리를 쓴다
@@ -1513,11 +1566,13 @@
             }
             const g = audioCtx.createGain();
             g.gain.setValueAtTime(level, t);
-            g.gain.linearRampToValueAtTime(0.001, t + dur);
+            if (dur != null) {
+                g.gain.linearRampToValueAtTime(0.001, t + dur);
+                src.stop(t + dur + 0.02);
+            }
             src.connect(g);
             g.connect(masterGain);
             src.start(t);
-            src.stop(t + dur + 0.02);
             if (group) {
                 group.add(src);
                 src.onended = () => group.delete(src);
@@ -6654,7 +6709,7 @@
             { label: '안녕하세요', name: 'hello', el: helloAudio, play: () => rpPlayAudio(helloAudio) },
             { label: 'six seven', name: 'six_seven', file: 'six seven!.mp3', play: () => rpPlayAudio(new Audio('six seven!.mp3')) },
             { label: 'six seven 효과음', name: 'six_seven_sfx', play: () => playSynthSound('six_seven') },
-            { label: '쾅', name: 'drum_blast', play: () => playDrumBeat() },
+            { label: '드럼', name: 'drum', len: DRUM_SEQ_LEN + 2, play: () => playDrumBeat() },
             { label: 'jump', name: 'jump', play: () => playSynthSound('jump') },
             { label: 'shoot', name: 'shoot', play: () => playSynthSound('shoot') },
             { label: '아이템 획득', name: 'item_get', play: () => playSynthSound('item_get') },
@@ -6874,25 +6929,54 @@
         }
 
         // 사운드 엔진 테스트 목록 (레트로 엔진 기준)
-        const ET_SOUNDS = [
-            { label: '펄스 25%', file: 'pulse25.wav', base: 2.5, kind: 'note',
-              notes: 'a4:0.1 e4:0.1 g4:0.1 a4:0.1 c5:0.05 d5:0.05 c5:0.05 b4:0.05 g4:0.05 e4:0.05 d4:0.05' },
-            { label: '네모파', file: 'square_wave.wav', base: 5, kind: 'note',
-              notes: 'e5:0.1 c5:0.1 a4:0.1 e4:0.1 f4:0.05 g4:0.05 a4:0.05 c5:0.05 a4:0.05 b4:0.05 c5:0.05 d5:0.05 g5:0.5' },
-            { label: '펄스 12.5%', file: 'pulse12.5.wav', base: 1.25, kind: 'note',
-              notes: 'c5:0.1 d#5:0.1 g5:0.1 f#5:0.1 f5:0.05 d4:0.05 c#5:0.05 c5:0.05 a4:0.05 g4:0.05 e4:0.025 d#4:0.025 d4:0.1' },
-            { label: '세모파', file: 'triangle_wave.wav', base: 12.5, kind: 'note',
-              notes: 'a2:0.1 a3:0.1 g3:0.1 a3:0.1 g2:0.05 a2:0.05 c3:0.05 d3:0.05 c3:0.05 d3:0.05 e3:0.05 g3:0.05 a3:0.1' },
-            { label: '노이즈', file: 'whitenoise.wav', base: 340, kind: 'noise',
-              steps: [[1, 0.1], [2, 0.1], [32, 0.1], [16, 0.1], [2, 0.05], [8, 0.05], [4, 0.05], [2, 0.05], [32, 0.05], [1, 0.05], [2, 0.05], [8, 0.05], [4, 0.1]] }
-        ];
+        // 사운드 테스트 음표 (슬롯별)
+        const ET_NOTES = {
+            p25: 'a4:0.1 e4:0.1 g4:0.1 a4:0.1 c5:0.05 d5:0.05 c5:0.05 b4:0.05 g4:0.05 e4:0.05 d4:0.05',
+            sq: 'e5:0.1 c5:0.1 a4:0.1 e4:0.1 f4:0.05 g4:0.05 a4:0.05 c5:0.05 a4:0.05 b4:0.05 c5:0.05 d5:0.05 g5:0.5',
+            p125: 'c5:0.1 d#5:0.1 g5:0.1 f#5:0.1 f5:0.05 d4:0.05 c#5:0.05 c5:0.05 a4:0.05 g4:0.05 e4:0.025 d#4:0.025 d4:0.1',
+            tri: 'a2:0.1 a3:0.1 g3:0.1 a3:0.1 g2:0.05 a2:0.05 c3:0.05 d3:0.05 c3:0.05 d3:0.05 e3:0.05 g3:0.05 a3:0.1',
+            srjs: 'c5:0.1 g4:0.1 a#4:0.1 c5:0.1 d#5:0.05 f5:0.05 g5:0.05 f5:0.05 e5:0.05 c5:0.05 a#4:0.05 c5:0.05'
+        };
+        const ET_NOISE_STEPS = [[1, 0.1], [2, 0.1], [32, 0.1], [16, 0.1], [2, 0.05], [8, 0.05], [4, 0.05], [2, 0.05], [32, 0.05], [1, 0.05], [2, 0.05], [8, 0.05], [4, 0.1]];
+
+        // 현재 엔진에 맞춘 카드 목록 (슬롯 이름은 그대로, 소리만 엔진별로 바뀜)
+        function etCards() {
+            const N = ET_NOTES;
+            const noiseFile = { label: '노이즈', mode: 'sample', kind: 'noise', file: 'whitenoise.wav', base: 340, steps: ET_NOISE_STEPS };
+            if (soundEngine === 'retro') return [
+                { label: '펄스 25%', mode: 'sample', kind: 'note', file: 'pulse25.wav', base: 2.5, notes: N.p25 },
+                { label: '네모파', mode: 'sample', kind: 'note', file: 'square_wave.wav', base: 5, notes: N.sq },
+                { label: '펄스 12.5%', mode: 'sample', kind: 'note', file: 'pulse12.5.wav', base: 1.25, notes: N.p125 },
+                { label: '세모파', mode: 'sample', kind: 'note', file: 'triangle_wave.wav', base: 12.5, notes: N.tri },
+                noiseFile
+            ];
+            if (soundEngine === 'sf2026super') {
+                const B = SF_FILES_DEFAULT;
+                return [
+                    { label: '펄스 25%', mode: 'sample', kind: 'note', file: B.bell.file, base: B.bell.base, notes: N.p25 },
+                    { label: '네모파', mode: 'sample', kind: 'note', file: B.square.file, base: B.square.base, notes: N.sq },
+                    { label: '펄스 12.5%', mode: 'sample', kind: 'note', file: B.saw.file, base: B.saw.base, notes: N.p125 },
+                    { label: '세모파', mode: 'sample', kind: 'note', file: B.piano.file, base: B.piano.base, notes: N.tri },
+                    noiseFile,
+                    { label: 'srjs', mode: 'sample', kind: 'note', file: B.srjs.file, base: B.srjs.base, notes: N.srjs }
+                ];
+            }
+            const tone = (label, wave, notes) => ({ label: label, mode: 'tone', wave: wave, kind: 'note', notes: notes });
+            return [
+                tone('펄스 25%', 'sine', N.p25),
+                tone('네모파', 'square', N.sq),
+                tone('펄스 12.5%', 'sawtooth', N.p125),
+                tone('세모파', 'triangle', N.tri),
+                { label: '노이즈', mode: 'tone', wave: 'noise', kind: 'noise', steps: ET_NOISE_STEPS }
+            ];
+        }
 
         // 드럼은 아래 간격 순서대로 울린다
         const ET_DRUM_GAPS = [0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 0.1];
         const ET_DRUMS = [
-            { label: '베이스 드럼', file: 'bass_drum.wav', len: 0.2 },
-            { label: '박수', file: 'clap.mp3', len: 0.1 },
-            { label: '하이헷', file: 'hihet.wav', len: 0.05 }
+            { label: '베이스 드럼', file: 'bass_drum.wav' },
+            { label: '박수', file: 'clap.mp3' },
+            { label: '하이헷', file: 'hihet.wav' }
         ];
 
         const ET_BUFFERS = {};
@@ -6914,8 +6998,8 @@
         }
 
         // 준비된 음 목록을 한 번에 들려준다 (반환값: 전체 길이, 초)
-        function etPlay(file, events) {
-            etStop();
+        function etPlay(file, events, keep) {
+            if (!keep) etStop();
             etLoad(file).then(buf => {
                 if (!audioCtx) return;
                 const t0 = audioCtx.currentTime + 0.02;
@@ -6925,15 +7009,18 @@
                     src.playbackRate.setValueAtTime(ev.rate, t0 + ev.t);
                     const g = audioCtx.createGain();
                     g.gain.setValueAtTime(ev.vol, t0 + ev.t);
-                    g.gain.linearRampToValueAtTime(0.001, t0 + ev.t + ev.dur);
+                    if (ev.dur != null) {
+                        g.gain.linearRampToValueAtTime(0.001, t0 + ev.t + ev.dur);
+                        src.stop(t0 + ev.t + ev.dur + 0.02);
+                    }
                     src.connect(g);
                     g.connect(masterGain);
                     src.start(t0 + ev.t);
-                    src.stop(t0 + ev.t + ev.dur + 0.02);
                     etSources.push(src);
                 });
             }).catch(() => {});
-            return events.reduce((m, ev) => Math.max(m, ev.t + ev.dur), 0);
+            const fileLen = ET_BUFFERS[file] ? ET_BUFFERS[file].duration : 1;
+            return events.reduce((m, ev) => Math.max(m, ev.t + (ev.dur == null ? fileLen : ev.dur)), 0);
         }
 
         function etBuildEvents(sound) {
@@ -6952,27 +7039,83 @@
             });
         }
 
-        function etBuildDrumEvents(len) {
+        function etBuildDrumEvents() {
             let t = 0;
             const ev = [];
             ET_DRUM_GAPS.forEach(gap => {
-                ev.push({ t: t, dur: len, rate: 1, vol: 1 });
+                ev.push({ t: t, dur: null, rate: 1, vol: 1 });
                 t += gap;
             });
             return ev;
         }
 
-        const ET_ENTRIES = [{ heading: '레트로 엔진 사운드' }];
-        ET_SOUNDS.forEach(sound => {
-            ET_ENTRIES.push({ label: sound.label, play: () => etPlay(sound.file, etBuildEvents(sound)) });
-        });
-        ET_ENTRIES.push({ heading: '드럼 (자체 개발 엔진)' });
-        ET_DRUMS.forEach(d => {
-            ET_ENTRIES.push({ label: d.label, play: () => etPlay(d.file, etBuildDrumEvents(d.len)) });
-        });
+        // 브라우저 라이브러리(Tone.js) 음색으로 음 재생
+        function etToneEvents(sound) {
+            let t = 0;
+            if (sound.kind === 'noise') return sound.steps.map(([r, d]) => {
+                const ev = { t: t, dur: d, name: null };
+                t += d;
+                return ev;
+            });
+            return S(sound.notes).map(n => {
+                const ev = { t: t, dur: n.dur, name: n.note };
+                t += n.dur;
+                return ev;
+            });
+        }
+
+        function etPlayTone(sound, keep) {
+            if (!keep) etStop();
+            const events = etToneEvents(sound);
+            const total = events.reduce((m, ev) => Math.max(m, ev.t + ev.dur), 0);
+            if (typeof Tone === 'undefined') return total;
+            Tone.start().then(() => {
+                const now = Tone.now() + 0.05;
+                const isNoise = sound.wave === 'noise';
+                const synth = isNoise
+                    ? new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 } }).toDestination()
+                    : new Tone.Synth({ oscillator: { type: sound.wave }, envelope: { attack: 0.005, decay: 0.05, sustain: 0.6, release: 0.05 } }).toDestination();
+                events.forEach(ev => {
+                    if (isNoise) synth.triggerAttackRelease(ev.dur * 0.95, now + ev.t);
+                    else synth.triggerAttackRelease(ev.name, ev.dur * 0.95, now + ev.t);
+                });
+                setTimeout(() => synth.dispose(), (total + 1) * 1000);
+            }).catch(() => {});
+            return total;
+        }
+
+        function etPlayCard(sound, keep) {
+            if (sound.mode === 'tone') return etPlayTone(sound, keep);
+            return etPlay(sound.file, etBuildEvents(sound), keep);
+        }
+
+        // 현재 엔진에서 보이는 테스트 항목 (드럼은 자체 개발 엔진에서만)
+        function etEntries() {
+            const list = etCards().map(sound => ({
+                label: sound.label,
+                play: keep => etPlayCard(sound, keep)
+            }));
+            if (soundEngine === 'sf2026super') {
+                ET_DRUMS.forEach(d => {
+                    list.push({ label: d.label, play: keep => etPlay(d.file, etBuildDrumEvents(), keep) });
+                });
+            }
+            return list;
+        }
 
         function rpOpenEngineTest() {
-            rpOpenList('SOUND ENGINE TEST', ET_ENTRIES, (entry, btn) => {
+            const entries = [{
+                heading: 'rice jump!가 쓰는 사운드 시스템을 점검할 수 있는 매뉴입니다. 사운드 채널 이름을 클릭하면 짧은 소리 데모를 만들어내 사운드 채널을 테스트합니다'
+            }, {
+                label: '모든 채널 테스트',
+                play: () => {
+                    etStop();
+                    let max = 0;
+                    etEntries().forEach(e => { max = Math.max(max, e.play(true)); });
+                    return max;
+                }
+            }].concat(etEntries());
+            rpOpenList('SOUND ENGINE TEST', entries, (entry, btn) => {
                 initAudio();
                 const sec = entry.play();
                 btn.classList.add('playing');
@@ -7445,7 +7588,7 @@
                 { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.el.currentSrc || entry.el.src) }
             ];
             if (entry.play) return [
-                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlRender(4, () => entry.play()).then(s => mmEncodeWav(s, 44100)) }
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlRender(entry.len || 4, () => entry.play()).then(s => mmEncodeWav(s, 44100)) }
             ];
             return null;
         }
