@@ -552,6 +552,10 @@
             word-break: keep-all;
         }
         .rp-item:hover { border-color: #10b981; }
+        .rp-row { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+        .rp-row .rp-item { flex: 1; min-width: 0; }
+        .rp-dl { flex: 0 0 auto; width: 44px; display: flex; align-items: center; justify-content: center; color: #e5e7eb; background: #1f2937; border: 2px solid #334155; border-radius: 10px; cursor: pointer; padding: 0; }
+        .rp-dl:hover { border-color: #10b981; color: #34d399; }
         .rp-item.playing { background: #065f46; border-color: #34d399; }
 
         .mm-wrap { overflow-y: auto; max-height: 68vh; padding-right: 2px; }
@@ -888,7 +892,7 @@
             <div class="st-row">
                 <span>채팅 읽어주기 음성</span>
                 <select id="st-voice" class="st-select">
-                    <option value="device">기기 내장 TTS</option>
+                    <option value="2.1">rica2.1</option>
                     <option value="rica2.0">rica2.0</option>
                     <option value="rica1.9">rica1.9</option>
                     <option value="music">rica music</option>
@@ -1244,6 +1248,7 @@
             saw:    { file: 'sawtooth_wave.wav',  base: 50 },
             srjs:   { file: 'srjs_synth.wav',     base: 20 },
             short:  { file: 'short_noise.wav',    base: 1 / 0.3 },
+            // 드럼 소리
             bd:     { file: 'bass_drum.wav',      base: 1 },
             cl:     { file: 'clap.mp3',           base: 1 },
             hh:     { file: 'hihet.wav',          base: 1 }
@@ -1329,6 +1334,7 @@
                     if (q.shouldPlay() && when - lane.last >= 0.012) {
                         lane.last = when;
                         if (lane.drum) {
+                            // 드럼 순서표를 따라 한 번씩 소리를 바꾼다
                             const n = lane.hit;
                             lane.hit++;
                             if (lane.keys) sfDrumKey(when, lane.keys[n % lane.keys.length]);
@@ -1418,6 +1424,7 @@
             sfPlayKey(boomKey, SF_FILES[boomKey].base, [[SF_FILES[boomKey].base, 0]], t, 0.9, 0.5);
         }
 
+        // 화이트노이즈 드럼 (레트로 엔진 전용)
         function sfDrum(t, rate) {
             if (t === undefined) {
                 if (soundEngine !== 'retro') return sfDrumKey(audioCtx.currentTime + 0.005, 'bd', 0.25, null);
@@ -1427,12 +1434,14 @@
             return sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base * (rate || 1), 0]], t, 0.06, 1, sfSeqSources);
         }
 
+        // 자체 개발 엔진 드럼 소리별 길이
         const SF_DRUM_LEN = { bd: 0.2, cl: 0.1, hh: 0.05 };
         function sfDrumKey(t, key, len, group) {
             if (!SF_FILES[key]) return null;
             return sfPlayKey(key, SF_FILES[key].base, [[SF_FILES[key].base, 0]], t, len || SF_DRUM_LEN[key], 1, group === undefined ? sfSeqSources : group);
         }
 
+        // 자체 개발 엔진은 화이트노이즈 대신 드럼 소리를 쓴다
         function sfPercKey(kind) {
             if (soundEngine === 'retro') return 'noise';
             return kind === 'hit' ? 'hh' : 'bd';
@@ -2032,6 +2041,7 @@
             {
                 drum: 0.15,
                 drumRates: [4, 16, 8, 2],
+                // 메인 드럼 순서: 베이스-박수-하이햇-박수 반복
                 drumSeq: ['bd', 'cl', 'hh', 'cl'],
                 tracks: [
                     { type: 'sine',     vol: -22, notes: S('e5:0.3 g5:0.15 c5:0.3 g5:0.3 a5:0.6 g5:0.6') },
@@ -2042,6 +2052,7 @@
             {
                 drum: 0.15,
                 drumRates: [16],
+                // 지하 드럼 순서
                 drumSeq: ['bd', 'cl', 'cl', 'hh', 'bd', 'cl', 'hh', 'cl'],
                 tracks: [
                     { type: 'square',   vol: -30, notes: S('c4:0.15 ' + R('-:0.15', 13) + ' a#3:0.15 -:0.15') },
@@ -2052,6 +2063,7 @@
                 drum: 1,
                 drumOffset: 0.5,
                 drumRates: [1],
+                // 물 드럼: 네 박 중 세 번째마다 하이햇
                 drumSeq: ['hh'],
                 tracks: [
                     { type: 'sine',     vol: -22, notes: S('c6:0.25 c6:0.25 c6:0.25 b5:0.25 a5:0.25 a5:0.25 a5:0.25 c6:0.25 d6:0.25 d6:0.25 d6:0.25 d6:0.25 b5:0.25 b5:0.25 b5:0.25 b5:0.25') },
@@ -2068,6 +2080,7 @@
             {
                 drum: 0.1,
                 drumRates: [1],
+                // 하늘 드럼 순서 (0.1초마다 하나씩)
                 drumSeq: ['bd', 'hh', 'cl', 'hh', 'bd', 'hh', 'cl', 'hh', 'bd', 'cl', 'cl', 'bd', 'bd', 'hh', 'cl', 'bd'],
                 tracks: [
                     { type: 'short', vol: -6, notes: SHORT_A },
@@ -2084,6 +2097,7 @@
         };
 
         const BOSS_BGM = {
+            // 보스 드럼 순서 (0.07초마다 하나씩)
             drum: 0.07,
             drumRates: [1],
             drumSeq: ['cl', 'cl', 'cl', 'cl', 'bd', 'hh', 'cl', 'hh'],
@@ -6617,26 +6631,28 @@
 
         const RP_THEME_NAMES = ['지상', '지하', '물', '눈', '하늘'];
 
+        const RP_THEME_FILES = ['overworld', 'underground', 'underwater', 'snowfield', 'sky'];
+        const RP_STEP_FILES = { 1.5: '60s_left', 2: '30s_left', 4: '15s_left', 16: '10s_left', 32: '5s_left', 64: '3s_left' };
         const RP_BGM_LIST = [];
         RP_THEME_NAMES.forEach((name, idx) => {
             RP_BGM_LIST.push({ heading: name });
-            RP_BGM_LIST.push({ label: name, data: () => BGM_BY_WORLD[idx] });
+            RP_BGM_LIST.push({ label: name, name: RP_THEME_FILES[idx], data: () => BGM_BY_WORLD[idx] });
             RP_TIME_STEPS.forEach(step => {
-                RP_BGM_LIST.push({ label: name + ' ' + step.label, data: () => BGM_BY_WORLD[idx], speed: step.factor });
+                RP_BGM_LIST.push({ label: name + ' ' + step.label, name: RP_THEME_FILES[idx] + '_' + RP_STEP_FILES[step.factor], data: () => BGM_BY_WORLD[idx], speed: step.factor });
             });
         });
         RP_BGM_LIST.push({ heading: '보스전' });
-        RP_BGM_LIST.push({ label: '보스전', data: () => BOSS_BGM });
+        RP_BGM_LIST.push({ label: '보스전', name: 'boss', data: () => BOSS_BGM });
         RP_TIME_STEPS.forEach(step => {
-            RP_BGM_LIST.push({ label: '보스전 ' + step.label, data: () => BOSS_BGM, speed: step.factor });
+            RP_BGM_LIST.push({ label: '보스전 ' + step.label, name: 'boss_' + RP_STEP_FILES[step.factor], data: () => BOSS_BGM, speed: step.factor });
         });
         RP_BGM_LIST.push({ heading: '엔딩 · 타이틀 · 크레딧' });
-        RP_BGM_LIST.push({ label: '엔딩', data: () => BGM_ENDING });
+        RP_BGM_LIST.push({ label: '엔딩', name: 'ending', data: () => BGM_ENDING });
         RP_BGM_LIST.push({ label: '타이틀', title: true });
-        RP_BGM_LIST.push({ label: '크레딧', file: 'cradits_bgm.mp3' });
-        RP_BGM_LIST.push({ label: '클리어', data: () => ({ drum: 0, tracks: stageClearTracks() }) });
-        RP_BGM_LIST.push({ label: '기타', file: 'rice_guitar.mp3' });
-        RP_BGM_LIST.push({ label: '피아노', data: () => ({ drum: 0, tracks: [
+        RP_BGM_LIST.push({ label: '크레딧', name: 'credits', file: 'cradits_bgm.mp3' });
+        RP_BGM_LIST.push({ label: '클리어', name: 'clear', data: () => ({ drum: 0, tracks: stageClearTracks() }) });
+        RP_BGM_LIST.push({ label: '기타', name: 'guitar', file: 'rice_guitar.mp3' });
+        RP_BGM_LIST.push({ label: '피아노', name: 'piano', data: () => ({ drum: 0, tracks: [
             { type: 'piano', vol: -10, notes: PIANO_1 },
             { type: 'piano', vol: -10, notes: PIANO_2 }
         ] }) });
@@ -6650,34 +6666,34 @@
         ];
 
         const RP_SFX_LIST = [
-            { label: '안녕하세요', play: () => rpPlayAudio(helloAudio) },
-            { label: 'six seven', play: () => rpPlayAudio(new Audio('six seven!.mp3')) },
-            { label: 'six seven 효과음', play: () => playSynthSound('six_seven') },
-            { label: '쾅', play: () => playDrumBeat() },
-            { label: 'jump', play: () => playSynthSound('jump') },
-            { label: 'shoot', play: () => playSynthSound('shoot') },
-            { label: '아이템 획득', play: () => playSynthSound('item_get') },
-            { label: '피격', play: () => playSynthSound('hit') },
-            { label: '벽돌 타격', play: () => playSynthSound('block_hit') },
-            { label: '번개', play: () => playLightningSynth() },
-            { label: '죽는 소리', play: () => rpPlayAudio(deathAudio) },
-            { label: '게임오버', play: () => rpPlayAudio(gameoverAudio) },
-            { label: '카메라', play: () => rpPlayAudio(cameraAudio) },
-            { label: 'l을가져가', play: () => rpPlayAudio(takeLAudio) },
-            { label: '모기', play: () => playMosquitoSample() },
-            { label: '몬스터 죽는 소리', play: () => rpPlayAudio(monsterDieAudio) },
-            { label: '축하', play: () => rpPlayAudio(congratAudio) },
-            { label: '제제이야', play: () => rpPlayAudio(zezeiyaAudio) },
-            { label: '적을 처치했습니다', play: () => rpPlayAudio(killAudio) },
-            { label: '연결 준비', play: () => rpPlayAudio(btReadyAudio) },
-            { label: '연결', play: () => rpPlayAudio(btConnectAudio) },
-            { label: '보스 죽는 소리', play: () => rpPlayAudio(bossDieAudio) },
-            { label: 'six seven 60초 남음', play: () => rpPlayAudio(new Audio('six seven!(60s left both 50s).mp3')) },
-            { label: 'six seven 30초 남음', play: () => rpPlayAudio(new Audio('six seven!(30s left).mp3')) },
-            { label: 'six seven 15초 남음', play: () => rpPlayAudio(new Audio('six seven!(15s left).mp3')) },
-            { label: 'six seven 10초 남음', play: () => rpPlayAudio(new Audio('six seven!(10s left).mp3')) },
-            { label: 'six seven 5초 남음', play: () => rpPlayAudio(new Audio('six seven!(5s left).mp3')) },
-            { label: 'six seven 3초 남음', play: () => rpPlayAudio(new Audio('six seven!(3s left).mp3')) }
+            { label: '안녕하세요', name: 'hello', el: helloAudio, play: () => rpPlayAudio(helloAudio) },
+            { label: 'six seven', name: 'six_seven', file: 'six seven!.mp3', play: () => rpPlayAudio(new Audio('six seven!.mp3')) },
+            { label: 'six seven 효과음', name: 'six_seven_sfx', play: () => playSynthSound('six_seven') },
+            { label: '쾅', name: 'drum_blast', play: () => playDrumBeat() },
+            { label: 'jump', name: 'jump', play: () => playSynthSound('jump') },
+            { label: 'shoot', name: 'shoot', play: () => playSynthSound('shoot') },
+            { label: '아이템 획득', name: 'item_get', play: () => playSynthSound('item_get') },
+            { label: '피격', name: 'hit', play: () => playSynthSound('hit') },
+            { label: '벽돌 타격', name: 'block_hit', play: () => playSynthSound('block_hit') },
+            { label: '번개', name: 'lightning', play: () => playLightningSynth() },
+            { label: '죽는 소리', name: 'death', el: deathAudio, play: () => rpPlayAudio(deathAudio) },
+            { label: '게임오버', name: 'gameover', el: gameoverAudio, play: () => rpPlayAudio(gameoverAudio) },
+            { label: '카메라', name: 'camera', el: cameraAudio, play: () => rpPlayAudio(cameraAudio) },
+            { label: 'l을가져가', name: 'take_l', el: takeLAudio, play: () => rpPlayAudio(takeLAudio) },
+            { label: '모기', name: 'mosquito', play: () => playMosquitoSample() },
+            { label: '몬스터 죽는 소리', name: 'monster_die', el: monsterDieAudio, play: () => rpPlayAudio(monsterDieAudio) },
+            { label: '축하', name: 'congrat', el: congratAudio, play: () => rpPlayAudio(congratAudio) },
+            { label: '제제이야', name: 'zezeiya', el: zezeiyaAudio, play: () => rpPlayAudio(zezeiyaAudio) },
+            { label: '적을 처치했습니다', name: 'kill', el: killAudio, play: () => rpPlayAudio(killAudio) },
+            { label: '연결 준비', name: 'bt_ready', el: btReadyAudio, play: () => rpPlayAudio(btReadyAudio) },
+            { label: '연결', name: 'bt_connect', el: btConnectAudio, play: () => rpPlayAudio(btConnectAudio) },
+            { label: '보스 죽는 소리', name: 'boss_die', el: bossDieAudio, play: () => rpPlayAudio(bossDieAudio) },
+            { label: 'six seven 60초 남음', name: 'six_seven_60s_left', file: 'six seven!(60s left both 50s).mp3', play: () => rpPlayAudio(new Audio('six seven!(60s left both 50s).mp3')) },
+            { label: 'six seven 30초 남음', name: 'six_seven_30s_left', file: 'six seven!(30s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(30s left).mp3')) },
+            { label: 'six seven 15초 남음', name: 'six_seven_15s_left', file: 'six seven!(15s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(15s left).mp3')) },
+            { label: 'six seven 10초 남음', name: 'six_seven_10s_left', file: 'six seven!(10s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(10s left).mp3')) },
+            { label: 'six seven 5초 남음', name: 'six_seven_5s_left', file: 'six seven!(5s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(5s left).mp3')) },
+            { label: 'six seven 3초 남음', name: 'six_seven_3s_left', file: 'six seven!(3s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(3s left).mp3')) }
         ];
 
         function rpPlayAudio(audio) {
@@ -6794,7 +6810,7 @@
             startStage(false);
         }
 
-        function rpOpenList(title, entries, onClick) {
+        function rpOpenList(title, entries, onClick, optionsOf) {
             stopPreview();
             document.getElementById('rp-list-title').textContent = title;
             rpList.innerHTML = '';
@@ -6811,7 +6827,22 @@
                 btn.className = 'rp-item';
                 btn.textContent = entry.label;
                 btn.addEventListener('click', () => onClick(entry, btn));
-                rpList.appendChild(btn);
+                const opts = optionsOf ? optionsOf(entry) : null;
+                if (opts) {
+                    const row = document.createElement('div');
+                    row.className = 'rp-row';
+                    row.appendChild(btn);
+                    const dl = document.createElement('button');
+                    dl.type = 'button';
+                    dl.className = 'rp-dl';
+                    dl.setAttribute('aria-label', '다운로드');
+                    dl.innerHTML = RP_DL_ICON;
+                    dl.addEventListener('click', e => { e.stopPropagation(); dlShowPopup(entry.name, opts); });
+                    row.appendChild(dl);
+                    rpList.appendChild(row);
+                } else {
+                    rpList.appendChild(btn);
+                }
             });
             rpShowView('list');
         }
@@ -6832,7 +6863,7 @@
                     playToneSequence('preview', data.tracks, data.drum || 0, () => true, speed ? () => speed : null, data.drumRates, drumOptsOf(data));
                 }
                 btn.classList.add('playing');
-            });
+            }, bgmOptions);
         }
 
         function rpOpenSfxList() {
@@ -6841,7 +6872,7 @@
                 entry.play();
                 btn.classList.add('playing');
                 setTimeout(() => btn.classList.remove('playing'), 300);
-            });
+            }, sfxOptions);
         }
 
         function rpOpenVibList() {
@@ -6857,6 +6888,7 @@
             });
         }
 
+        // 사운드 엔진 테스트 목록 (레트로 엔진 기준)
         const ET_SOUNDS = [
             { label: '펄스 25%', file: 'pulse25.wav', base: 2.5, kind: 'note',
               notes: 'a4:0.1 e4:0.1 g4:0.1 a4:0.1 c5:0.05 d5:0.05 c5:0.05 b4:0.05 g4:0.05 e4:0.05 d4:0.05' },
@@ -6870,6 +6902,7 @@
               steps: [[1, 0.1], [2, 0.1], [32, 0.1], [16, 0.1], [2, 0.05], [8, 0.05], [4, 0.05], [2, 0.05], [32, 0.05], [1, 0.05], [2, 0.05], [8, 0.05], [4, 0.1]] }
         ];
 
+        // 드럼은 아래 간격 순서대로 울린다
         const ET_DRUM_GAPS = [0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 0.1];
         const ET_DRUMS = [
             { label: '베이스 드럼', file: 'bass_drum.wav', len: 0.2 },
@@ -6895,6 +6928,7 @@
             etSources = [];
         }
 
+        // 준비된 음 목록을 한 번에 들려준다 (반환값: 전체 길이, 초)
         function etPlay(file, events) {
             etStop();
             etLoad(file).then(buf => {
@@ -6961,6 +6995,7 @@
             });
         }
 
+        // 뮤직메이커
         const MM_TIMBRES = [
             { label: '비브라폰', file: 'pulse25.wav', base: 2.5, prog: 11 },
             { label: '피아노', file: 'piano.wav', base: 130.81, prog: 0 },
@@ -7081,28 +7116,16 @@
             return out;
         }
 
-        function mmMidiBytes() {
+        // 음 목록(초 단위)을 MIDI 파일 바이트로 바꾼다
+        function midiWrite(ops, bpm) {
             const TPQ = 480;
-            const tempoUs = mmBpm >= 4 ? Math.round(60000000 / mmBpm) : 500000;
+            const tempoUs = bpm >= 4 ? Math.round(60000000 / bpm) : 500000;
             const qSec = tempoUs / 1000000;
-            const tickAt = sec => Math.round(sec * TPQ / qSec);
-            const step = mmStep();
-            const ev = [];
-            let prog = -1;
-            mmSeq.forEach((item, i) => {
-                const on = tickAt(i * step);
-                const off = tickAt(i * step + step * 0.95);
-                if (item.t !== prog) {
-                    ev.push({ tick: on, order: 0, bytes: [0xC0, MM_TIMBRES[item.t].prog] });
-                    prog = item.t;
-                }
-                ev.push({ tick: on, order: 1, bytes: [0x90, item.n, 100] });
-                ev.push({ tick: off, order: 2, bytes: [0x80, item.n, 0] });
-            });
-            ev.sort((a, b) => a.tick - b.tick || a.order - b.order);
+            const sorted = ops.map(o => ({ tick: Math.round(o.t * TPQ / qSec), order: o.o, bytes: o.b }))
+                .sort((a, b) => a.tick - b.tick || a.order - b.order);
             const track = [0x00, 0xFF, 0x51, 0x03, (tempoUs >> 16) & 255, (tempoUs >> 8) & 255, tempoUs & 255];
             let last = 0;
-            ev.forEach(e => {
+            sorted.forEach(e => {
                 mmVarLen(e.tick - last).forEach(b => track.push(b));
                 e.bytes.forEach(b => track.push(b));
                 last = e.tick;
@@ -7112,6 +7135,23 @@
             const head = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, (TPQ >> 8) & 255, TPQ & 255];
             const trk = [0x4D, 0x54, 0x72, 0x6B, (len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255];
             return new Uint8Array(head.concat(trk, track));
+        }
+
+        function mmMidiBytes() {
+            const step = mmStep();
+            const ops = [];
+            let prog = -1;
+            mmSeq.forEach((item, i) => {
+                const on = i * step;
+                const off = i * step + step * 0.95;
+                if (item.t !== prog) {
+                    ops.push({ t: on, o: 0, b: [0xC0, MM_TIMBRES[item.t].prog] });
+                    prog = item.t;
+                }
+                ops.push({ t: on, o: 1, b: [0x90, item.n, 100] });
+                ops.push({ t: off, o: 2, b: [0x80, item.n, 0] });
+            });
+            return midiWrite(ops, mmBpm);
         }
 
         function mmEncodeWav(samples, rate) {
@@ -7252,6 +7292,214 @@
             mmSetPlayLabel();
             initAudio();
             mmPrepare().catch(() => {});
+        }
+
+        const RP_DL_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+        const DL_PROGRAM = { sine: 11, triangle: 0, piano: 0, square: 80, sawtooth: 56, short: 80 };
+        const DL_DRUM_NOTE = { bd: 36, cl: 39, hh: 42, noise: 42 };
+
+        function dlNoteMidi(name) {
+            return Math.round(69 + 12 * Math.log2(noteToFreq(name) / 440));
+        }
+
+        function dlLoopSec(data) {
+            const tracks = data.tracks || [];
+            if (!tracks.length) return 0;
+            return Math.max(...tracks.map(t => t.notes.reduce((a, n) => a + n.dur, 0)));
+        }
+
+        function dlLoadSet(table) {
+            return Promise.all(Object.keys(table).map(k =>
+                etLoad(table[k].file).then(buf => [k, buf]).catch(() => [k, null])
+            )).then(pairs => {
+                const out = {};
+                pairs.forEach(([k, buf]) => { if (buf) out[k] = buf; });
+                return out;
+            });
+        }
+
+        // 샘플 음색을 쓰는 오프라인 렌더링 (자체 개발 엔진 음색, 레트로면 레트로 음색)
+        function dlRender(seconds, schedule) {
+            initAudio();
+            const retro = soundEngine === 'retro';
+            const table = retro ? SF_FILES_RETRO : SF_FILES_DEFAULT;
+            return dlLoadSet(table).then(bufs => {
+                const RATE = 44100;
+                const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(seconds * RATE)), RATE);
+                const outGain = off.createGain();
+                outGain.connect(off.destination);
+                const saved = {
+                    ctx: audioCtx, gain: masterGain, engine: soundEngine, files: SF_FILES,
+                    ready: sfReady, enabled: soundEnabled, bufs: Object.assign({}, sfBuffers)
+                };
+                Object.keys(sfBuffers).forEach(k => delete sfBuffers[k]);
+                Object.assign(sfBuffers, bufs);
+                audioCtx = off;
+                masterGain = outGain;
+                soundEngine = retro ? 'retro' : 'sf2026super';
+                SF_FILES = table;
+                sfReady = true;
+                soundEnabled = true;
+                try {
+                    schedule(off);
+                } finally {
+                    audioCtx = saved.ctx;
+                    masterGain = saved.gain;
+                    soundEngine = saved.engine;
+                    SF_FILES = saved.files;
+                    sfReady = saved.ready;
+                    soundEnabled = saved.enabled;
+                    Object.keys(sfBuffers).forEach(k => delete sfBuffers[k]);
+                    Object.assign(sfBuffers, saved.bufs);
+                }
+                return off.startRendering().then(buf => buf.getChannelData(0));
+            });
+        }
+
+        function dlScheduleBgm(data, f) {
+            const tracks = data.tracks || [];
+            const loopSec = dlLoopSec(data);
+            tracks.forEach(tr => {
+                let pos = 0;
+                tr.notes.forEach(n => {
+                    if (n.note) sfMusicNote(tr.type, noteToFreq(n.note), pos / f, n.dur / f * 0.92, 1);
+                    pos += n.dur;
+                });
+            });
+            if (data.drum > 0 && loopSec > 0) {
+                const seq = data.drumSeq || ['hh'];
+                const rates = data.drumRates || [1];
+                const off0 = data.drumOffset || 0;
+                let hit = 0;
+                for (let t = off0; t < loopSec - 1e-6; t += data.drum) {
+                    if (soundEngine === 'retro') sfDrum(t / f, rates[hit % rates.length]);
+                    else sfDrumKey(t / f, seq[hit % seq.length]);
+                    hit++;
+                }
+            }
+        }
+
+        function dlBgmWav(entry) {
+            const f = entry.speed || 1;
+            const data = entry.data();
+            const seconds = dlLoopSec(data) / f + 0.3;
+            return dlRender(seconds, () => dlScheduleBgm(data, f)).then(s => mmEncodeWav(s, 44100));
+        }
+
+        function dlBgmMid(entry) {
+            const f = entry.speed || 1;
+            const data = entry.data();
+            const tracks = data.tracks || [];
+            const ops = [];
+            tracks.forEach((tr, idx) => {
+                const ch = idx % 9;
+                ops.push({ t: 0, o: 0, b: [0xC0 | ch, DL_PROGRAM[tr.type] || 0] });
+                let pos = 0;
+                tr.notes.forEach(n => {
+                    if (n.note) {
+                        const m = dlNoteMidi(n.note);
+                        ops.push({ t: pos / f, o: 1, b: [0x90 | ch, m, 100] });
+                        ops.push({ t: (pos + n.dur * 0.92) / f, o: 2, b: [0x80 | ch, m, 0] });
+                    }
+                    pos += n.dur;
+                });
+            });
+            const loopSec = dlLoopSec(data);
+            if (data.drum > 0 && loopSec > 0) {
+                const seq = data.drumSeq || ['hh'];
+                const off0 = data.drumOffset || 0;
+                let hit = 0;
+                for (let t = off0; t < loopSec - 1e-6; t += data.drum) {
+                    const key = soundEngine === 'retro' ? 'noise' : seq[hit % seq.length];
+                    const note = DL_DRUM_NOTE[key] || 42;
+                    const on = t / f;
+                    const off = on + Math.min(0.03, data.drum / f * 0.5);
+                    ops.push({ t: on, o: 1, b: [0x99, note, 100] });
+                    ops.push({ t: off, o: 2, b: [0x89, note, 0] });
+                    hit++;
+                }
+            }
+            return midiWrite(ops, TONE_BASE_BPM * f);
+        }
+
+        function dlUrlToWav(url) {
+            initAudio();
+            return fetch(url)
+                .then(r => r.arrayBuffer())
+                .then(b => audioCtx.decodeAudioData(b))
+                .then(buf => {
+                    const n = buf.length;
+                    const ch = buf.numberOfChannels;
+                    const mix = new Float32Array(n);
+                    for (let c = 0; c < ch; c++) {
+                        const d = buf.getChannelData(c);
+                        for (let i = 0; i < n; i++) mix[i] += d[i] / ch;
+                    }
+                    return mmEncodeWav(mix, buf.sampleRate);
+                });
+        }
+
+        function bgmOptions(entry) {
+            if (entry.title || !entry.name) return null;
+            if (entry.file) return [
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.file) }
+            ];
+            if (entry.data) return [
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlBgmWav(entry) },
+                { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlBgmMid(entry)], { type: 'audio/midi' })) }
+            ];
+            return null;
+        }
+
+        function sfxOptions(entry) {
+            if (entry.file) return [
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: () => fetch(entry.file).then(r => r.blob()) }
+            ];
+            if (entry.el) return [
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.el.currentSrc || entry.el.src) }
+            ];
+            if (entry.play) return [
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlRender(4, () => entry.play()).then(s => mmEncodeWav(s, 44100)) }
+            ];
+            return null;
+        }
+
+        function dlShowPopup(baseName, options) {
+            const ov = document.createElement('div');
+            ov.className = 'rp-overlay';
+            const box = document.createElement('div');
+            box.className = 'rp-modal';
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'rp-close';
+            close.setAttribute('aria-label', '닫기');
+            close.textContent = '✕';
+            const title = document.createElement('h2');
+            title.className = 'rp-title';
+            title.textContent = baseName;
+            const row = document.createElement('div');
+            row.className = 'mm-row';
+            const status = document.createElement('div');
+            status.className = 'mm-status';
+            options.forEach(opt => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'rp-small-btn';
+                b.textContent = opt.label;
+                b.addEventListener('click', () => {
+                    status.textContent = opt.file + ' 만드는 중...';
+                    opt.make()
+                        .then(blob => { mmDownload(blob, opt.file); status.textContent = opt.file + ' 저장 완료'; })
+                        .catch(() => { status.textContent = '저장에 실패했어요'; });
+                });
+                row.appendChild(b);
+            });
+            close.addEventListener('click', () => ov.remove());
+            ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+            box.append(close, title, row, status);
+            ov.appendChild(box);
+            document.body.appendChild(ov);
         }
 
         function rpParseUrl(text) {
@@ -10375,21 +10623,15 @@
         return t - t0;
     }
 
+    function ricaCall(text, o, done) {
+        var frame = document.getElementById('ricaFrame');
+        var api = frame && frame.contentWindow && frame.contentWindow.ricaSpeak;
+        if (typeof api !== 'function') { done(); return; }
+        api(text, o, done);
+    }
+
     function speakAnn(text, done) {
-        var o = voiceOpts();
-        if (o.model !== 'device') {
-            if (typeof window.ricaSpeak === 'function') window.ricaSpeak(text, o, done);
-            else done();
-            return;
-        }
-        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { done(); return; }
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = LANG_CODES[currentLang] || 'ko-KR';
-        u.rate = SPEED_RATE[o.speed] || 1;
-        u.pitch = 0.5 + o.pitch / 100;
-        u.onend = done;
-        u.onerror = done;
-        speechSynthesis.speak(u);
+        ricaCall(text, voiceOpts(), done);
     }
 
     function handleAnnounce(m) {
@@ -10622,7 +10864,7 @@
     function voiceOpts() {
         function g(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
         return {
-            model: g('riceJumpVoice', 'device'),
+            model: g('riceJumpVoice', '2.1'),
             speed: g('riceJumpVoiceSpeed', 'normal'),
             pitch: Number(g('riceJumpVoicePitch', '30')),
             tone: g('riceJumpVoiceTone', 'normal'),
@@ -10634,17 +10876,7 @@
     var SPEED_RATE = { vslow: 0.6, slow: 0.8, normal: 1, fast: 1.25, vfast: 1.5 };
 
     function speakText(t) {
-        var o = voiceOpts();
-        if (o.model !== 'device') {
-            if (typeof window.ricaSpeak === 'function') window.ricaSpeak(t, o, function () {});
-            return;
-        }
-        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-        var u = new SpeechSynthesisUtterance(t);
-        u.lang = LANG_CODES[currentLang] || 'ko-KR';
-        u.rate = SPEED_RATE[o.speed] || 1;
-        u.pitch = 0.5 + o.pitch / 100;
-        speechSynthesis.speak(u);
+        ricaCall(t, voiceOpts(), function () {});
     }
 
     function bindVoiceSettings() {
@@ -11149,4 +11381,5 @@
         };
     })();
     </script>
+<iframe id="ricaFrame" src="rica2_1.html" allow="autoplay" title="rica voice" aria-hidden="true" tabindex="-1" style="position:absolute;width:0;height:0;border:0;visibility:hidden"></iframe>
 </body></html>
