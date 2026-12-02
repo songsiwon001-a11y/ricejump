@@ -1044,7 +1044,7 @@
 
         function playDrumBeat() {
             if (usesSamples()) {
-                if (sfBuffers.noise && audioCtx) {
+                if (sfBuffers[soundEngine === 'retro' ? 'noise' : 'bd'] && audioCtx) {
                     sfDrum();
                     return;
                 }
@@ -1193,7 +1193,10 @@
             saw:    { file: 'sawtooth_wave.wav',  base: 50 },
             srjs:   { file: 'srjs_synth.wav',     base: 20 },
             short:  { file: 'short_noise.wav',    base: 1 / 0.3 },
-            noise:  { file: 'whitenoise.wav',     base: 340 }
+            // 드럼 소리
+            bd:     { file: 'bass_drum.wav',      base: 1 },
+            cl:     { file: 'clap.wav',           base: 1 },
+            hh:     { file: 'hihet.wav',          base: 1 }
         };
         const SF_FILES_RETRO = {
             bell:   { file: 'pulse25.wav',         base: 2.5 },
@@ -1276,9 +1279,11 @@
                     if (q.shouldPlay() && when - lane.last >= 0.012) {
                         lane.last = when;
                         if (lane.drum) {
-                            const r = lane.rates[lane.hit % lane.rates.length];
+                            // 드럼 순서표를 따라 한 번씩 소리를 바꾼다
+                            const n = lane.hit;
                             lane.hit++;
-                            sfDrum(when, r);
+                            if (lane.keys) sfDrumKey(when, lane.keys[n % lane.keys.length]);
+                            else sfDrum(when, lane.rates[n % lane.rates.length]);
                         }
                         else sfMusicNote(lane.type, ev.f, when, ev.d / f * 0.92, lane.vol);
                     }
@@ -1291,7 +1296,7 @@
             });
         }
 
-        function playSfSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates) {
+        function playSfSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates, drumOpts) {
             stopToneSequence();
             stopSfSequence();
             const loopSec = Math.max(...tracks.map(t => t.notes.reduce((a, n) => a + n.dur, 0)));
@@ -1306,8 +1311,10 @@
             });
             if (drumSec > 0) {
                 const dev = [];
-                for (let t = 0; t < loopSec - 1e-6; t += drumSec) dev.push({ t: t, d: 0.06, f: 0 });
-                lanes.push({ drum: true, ev: dev, ptr: 0, rep: 0, last: -1, vol: 1, type: 'noise', rates: drumRates || [1], hit: 0 });
+                const dOff = (drumOpts && drumOpts.offset) || 0;
+                for (let t = dOff; t < loopSec - 1e-6; t += drumSec) dev.push({ t: t, d: 0.06, f: 0 });
+                const dKeys = soundEngine === 'retro' ? null : ((drumOpts && drumOpts.seq) || ['hh']);
+                lanes.push({ drum: true, ev: dev, ptr: 0, rep: 0, last: -1, vol: 1, type: 'noise', rates: drumRates || [1], keys: dKeys, hit: 0 });
             }
             toneSeqMode = mode;
             sfSeq = {
@@ -1324,7 +1331,8 @@
             sfMusicNote('sawtooth', bass[Math.floor(step / 2) % bass.length], t, 0.4, 0.015);
             sfMusicNote('sine', sine[step % sine.length], t, 0.2, 0.03);
             sfMusicNote('square', square[step % square.length], t, 0.2, 0.012);
-            if (step % 4 === 2) sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base, 0]], t, 0.08, 0.012);
+            const hitKey = sfPercKey('hit');
+            if (step % 4 === 2) sfPlayKey(hitKey, SF_FILES[hitKey].base, [[SF_FILES[hitKey].base, 0]], t, 0.08, 0.012);
         }
 
         function shortNote(freq, t, dur, vol, group) {
@@ -1357,15 +1365,31 @@
             } else {
                 sfPlayKey('srjs', SF_FILES.srjs.base, [[1200, 0], [60, 0.6]], t, 0.7, 0.6);
             }
-            sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base, 0]], t, 0.9, 0.5);
+            const boomKey = sfPercKey('boom');
+            sfPlayKey(boomKey, SF_FILES[boomKey].base, [[SF_FILES[boomKey].base, 0]], t, 0.9, 0.5);
         }
 
+        // 화이트노이즈 드럼 (레트로 엔진 전용)
         function sfDrum(t, rate) {
             if (t === undefined) {
+                if (soundEngine !== 'retro') return sfDrumKey(audioCtx.currentTime + 0.005, 'bd', 0.25, null);
                 const r = getWorldIdx(gameState.stage) === 1 ? 8 : 1;
                 return sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base * r, 0]], audioCtx.currentTime + 0.005, 0.25, 1, null);
             }
             return sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base * (rate || 1), 0]], t, 0.06, 1, sfSeqSources);
+        }
+
+        // 자체 개발 엔진 드럼 소리별 길이
+        const SF_DRUM_LEN = { bd: 0.2, cl: 0.1, hh: 0.05 };
+        function sfDrumKey(t, key, len, group) {
+            if (!SF_FILES[key]) return null;
+            return sfPlayKey(key, SF_FILES[key].base, [[SF_FILES[key].base, 0]], t, len || SF_DRUM_LEN[key], 1, group === undefined ? sfSeqSources : group);
+        }
+
+        // 자체 개발 엔진은 화이트노이즈 대신 드럼 소리를 쓴다
+        function sfPercKey(kind) {
+            if (soundEngine === 'retro') return 'noise';
+            return kind === 'hit' ? 'hh' : 'bd';
         }
 
         function sfRecordFeedback() {
@@ -1425,9 +1449,9 @@
                 .then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
                 .then(b => audioCtx.decodeAudioData(b))
                 .then(buf => { sfBuffers[k] = buf; });
-            const required = Object.keys(SF_FILES).filter(k => k !== 'noise' && k !== 'short');
-            loadOne('noise').catch(() => {});
-            loadOne('short').catch(() => {});
+            const optional = ['noise', 'short', 'bd', 'cl', 'hh'];
+            const required = Object.keys(SF_FILES).filter(k => optional.indexOf(k) < 0);
+            optional.forEach(k => { if (SF_FILES[k]) loadOne(k).catch(() => {}); });
             Promise.all(required.map(loadOne)).then(() => {
                 sfReady = true;
                 sfLoading = false;
@@ -1962,6 +1986,8 @@
             {
                 drum: 0.15,
                 drumRates: [4, 16, 8, 2],
+                // 메인 드럼 순서: 베이스-박수-하이햇-박수 반복
+                drumSeq: ['bd', 'cl', 'hh', 'cl'],
                 tracks: [
                     { type: 'sine',     vol: -22, notes: S('e5:0.3 g5:0.15 c5:0.3 g5:0.3 a5:0.6 g5:0.6') },
                     { type: 'triangle', vol: -24, notes: S('c5:0.3 e5:0.15 g4:0.3 e5:0.3 f5:0.6 d5:0.6') },
@@ -1971,13 +1997,19 @@
             {
                 drum: 0.15,
                 drumRates: [16],
+                // 지하 드럼 순서
+                drumSeq: ['bd', 'cl', 'cl', 'hh', 'bd', 'cl', 'hh', 'cl'],
                 tracks: [
                     { type: 'square',   vol: -30, notes: S('c4:0.15 ' + R('-:0.15', 13) + ' a#3:0.15 -:0.15') },
                     { type: 'sawtooth', vol: -28, notes: S('c3:0.15 ' + R('-:0.15', 13) + ' a#2:0.15 -:0.15') }
                 ]
             },
             {
-                drum: 0,
+                drum: 1,
+                drumOffset: 0.5,
+                drumRates: [1],
+                // 물 드럼: 네 박 중 세 번째마다 하이햇
+                drumSeq: ['hh'],
                 tracks: [
                     { type: 'sine',     vol: -22, notes: S('c6:0.25 c6:0.25 c6:0.25 b5:0.25 a5:0.25 a5:0.25 a5:0.25 c6:0.25 d6:0.25 d6:0.25 d6:0.25 d6:0.25 b5:0.25 b5:0.25 b5:0.25 b5:0.25') },
                     { type: 'triangle', vol: -24, notes: S('c5:0.25 d5:0.25 e5:0.25 c5:0.25 a4:0.25 b4:0.25 c5:0.25 a4:0.25 d5:0.25 e5:0.25 f5:0.25 d5:0.25 b4:0.25 c5:0.25 d5:0.25 b4:0.25') }
@@ -1991,7 +2023,10 @@
                 ]
             },
             {
-                drum: 0,
+                drum: 0.1,
+                drumRates: [1],
+                // 하늘 드럼 순서 (0.1초마다 하나씩)
+                drumSeq: ['bd', 'hh', 'cl', 'hh', 'bd', 'hh', 'cl', 'hh', 'bd', 'cl', 'cl', 'bd', 'bd', 'hh', 'cl', 'bd'],
                 tracks: [
                     { type: 'short', vol: -6, notes: SHORT_A },
                     { type: 'short', vol: -8, notes: SHORT_B }
@@ -2007,7 +2042,10 @@
         };
 
         const BOSS_BGM = {
-            drum: 0,
+            // 보스 드럼 순서 (0.07초마다 하나씩)
+            drum: 0.07,
+            drumRates: [1],
+            drumSeq: ['cl', 'cl', 'cl', 'cl', 'bd', 'hh', 'cl', 'hh'],
             tracks: [
                 { type: 'short', vol: -24, notes: S('a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 b4:0.07 c5:0.07 b4:0.07 c5:0.07 b4:0.07 c5:0.07 b4:0.07 c5:0.07 e5:0.035 f5:0.035 e5:0.035 f5:0.035 e5:0.035 f5:0.035 e5:0.035 f5:0.035 e5:0.035 g#5:0.035 g#5:0.035 e5:0.035 g#5:0.035 e5:0.035 a5:0.035 b5:0.035') },
                 { type: 'square',   vol: -30, notes: S('a2:1.12 g2:1.12 f2:1.12 e2:1.12') }
@@ -2042,10 +2080,14 @@
             toneSeqMode = null;
         }
 
-        function playToneSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates) {
+        function drumOptsOf(data) {
+            return { offset: data.drumOffset || 0, seq: data.drumSeq || null };
+        }
+
+        function playToneSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates, drumOpts) {
             if (usesSamples()) {
                 if (sfReady && audioCtx) {
-                    playSfSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates);
+                    playSfSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates, drumOpts);
                     return;
                 }
                 loadSfSamples();
@@ -2115,7 +2157,8 @@
                 retroDrum.connect(masterGain);
                 toneSynths.push(retroDrum);
                 const drumEvents = [];
-                for (let t = 0; t < loopSec - 1e-6; t += drumSec) {
+                const dOff = (drumOpts && drumOpts.offset) || 0;
+                for (let t = dOff; t < loopSec - 1e-6; t += drumSec) {
                     drumEvents.push([Math.round(t * SEC_TO_TICKS) + 'i', 1]);
                 }
                 let lastDrumTime = -1;
@@ -2145,7 +2188,8 @@
                 data.drum,
                 () => gameState.isActive && !(gameState.isWaterGun || gameState.isGolden || gameState.isNightmare || gameState.transitionState.active),
                 () => getSpeedFactor(gameState.timeLeft, gameState.stage % 5 === 0),
-                data.drumRates
+                data.drumRates,
+                drumOptsOf(data)
             );
         }
 
@@ -6743,7 +6787,7 @@
                 } else {
                     const data = entry.data();
                     const speed = entry.speed;
-                    playToneSequence('preview', data.tracks, data.drum || 0, () => true, speed ? () => speed : null, data.drumRates);
+                    playToneSequence('preview', data.tracks, data.drum || 0, () => true, speed ? () => speed : null, data.drumRates, drumOptsOf(data));
                 }
                 btn.classList.add('playing');
             });
@@ -6768,6 +6812,113 @@
                 btn.classList.add('playing');
                 const total = entry.pattern.reduce((a, b) => a + b, 0);
                 setTimeout(() => btn.classList.remove('playing'), total);
+            });
+        }
+
+        // 사운드 엔진 테스트 목록 (레트로 엔진 기준)
+        const ET_SOUNDS = [
+            { label: '펄스 25% (pulse25.wav)', file: 'pulse25.wav', base: 2.5, kind: 'note',
+              notes: 'a4:0.1 e4:0.1 g4:0.1 a4:0.1 c5:0.05 d5:0.05 c5:0.05 b4:0.05 g4:0.05 e4:0.05 d4:0.05' },
+            { label: '네모파 (square_wave.wav)', file: 'square_wave.wav', base: 5, kind: 'note',
+              notes: 'e5:0.1 c5:0.1 a4:0.1 e4:0.1 f4:0.05 g4:0.05 a4:0.05 c5:0.05 a4:0.05 b4:0.05 c5:0.05 d5:0.05 g5:0.5' },
+            { label: '펄스 12.5% (pulse12.5.wav)', file: 'pulse12.5.wav', base: 1.25, kind: 'note',
+              notes: 'c5:0.1 d#5:0.1 g5:0.1 f#5:0.1 f5:0.05 d4:0.05 c#5:0.05 c5:0.05 a4:0.05 g4:0.05 e4:0.025 d#4:0.025 d4:0.1' },
+            { label: '세모파 (triangle_wave.wav)', file: 'triangle_wave.wav', base: 12.5, kind: 'note',
+              notes: 'a2:0.1 a3:0.1 g3:0.1 a3:0.1 g2:0.05 a2:0.05 c3:0.05 d3:0.05 c3:0.05 d3:0.05 e3:0.05 g3:0.05 a3:0.1' },
+            { label: '노이즈 (whitenoise.wav)', file: 'whitenoise.wav', base: 340, kind: 'noise',
+              steps: [[1, 0.1], [2, 0.1], [32, 0.1], [16, 0.1], [2, 0.05], [8, 0.05], [4, 0.05], [2, 0.05], [32, 0.05], [1, 0.05], [2, 0.05], [8, 0.05], [4, 0.1]] }
+        ];
+
+        // 드럼은 같은 리듬으로 울린다 (각 칸은 바로 앞 타격과의 간격)
+        const ET_DRUM_GAPS = [0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 0.1];
+        const ET_DRUMS = [
+            { label: 'bd (bass_drum.wav)', file: 'bass_drum.wav', len: 0.2 },
+            { label: 'cl (clap.wav)', file: 'clap.wav', len: 0.1 },
+            { label: 'hh (hihet.wav)', file: 'hihet.wav', len: 0.05 }
+        ];
+
+        const ET_BUFFERS = {};
+        let etSources = [];
+
+        function etLoad(file) {
+            if (ET_BUFFERS[file]) return Promise.resolve(ET_BUFFERS[file]);
+            if (!audioCtx) { try { initAudio(); } catch (e) {} }
+            if (!audioCtx) return Promise.reject(new Error('no audio'));
+            return fetch(file)
+                .then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
+                .then(b => audioCtx.decodeAudioData(b))
+                .then(buf => { ET_BUFFERS[file] = buf; return buf; });
+        }
+
+        function etStop() {
+            etSources.forEach(s => { try { s.stop(); } catch (e) {} });
+            etSources = [];
+        }
+
+        // 준비된 음 목록을 한 번에 들려준다 (반환값: 전체 길이, 초)
+        function etPlay(file, events) {
+            etStop();
+            etLoad(file).then(buf => {
+                if (!audioCtx) return;
+                const t0 = audioCtx.currentTime + 0.02;
+                events.forEach(ev => {
+                    const src = audioCtx.createBufferSource();
+                    src.buffer = buf;
+                    src.playbackRate.setValueAtTime(ev.rate, t0 + ev.t);
+                    const g = audioCtx.createGain();
+                    g.gain.setValueAtTime(ev.vol, t0 + ev.t);
+                    g.gain.linearRampToValueAtTime(0.001, t0 + ev.t + ev.dur);
+                    src.connect(g);
+                    g.connect(masterGain);
+                    src.start(t0 + ev.t);
+                    src.stop(t0 + ev.t + ev.dur + 0.02);
+                    etSources.push(src);
+                });
+            }).catch(() => {});
+            return events.reduce((m, ev) => Math.max(m, ev.t + ev.dur), 0);
+        }
+
+        function etBuildEvents(sound) {
+            let t = 0;
+            if (sound.kind === 'noise') {
+                return sound.steps.map(([r, d]) => {
+                    const ev = { t: t, dur: d, rate: r, vol: 0.5 };
+                    t += d;
+                    return ev;
+                });
+            }
+            return S(sound.notes).map(n => {
+                const ev = { t: t, dur: n.dur * 0.95, rate: noteToFreq(n.note) / sound.base, vol: 0.3 };
+                t += n.dur;
+                return ev;
+            });
+        }
+
+        function etBuildDrumEvents(len) {
+            let t = 0;
+            const ev = [];
+            ET_DRUM_GAPS.forEach(gap => {
+                ev.push({ t: t, dur: len, rate: 1, vol: 1 });
+                t += gap;
+            });
+            return ev;
+        }
+
+        const ET_ENTRIES = [{ heading: '레트로 엔진 사운드' }];
+        ET_SOUNDS.forEach(sound => {
+            ET_ENTRIES.push({ label: sound.label, play: () => etPlay(sound.file, etBuildEvents(sound)) });
+        });
+        ET_ENTRIES.push({ heading: '드럼 (자체 개발 엔진)' });
+        ET_DRUMS.forEach(d => {
+            ET_ENTRIES.push({ label: d.label, play: () => etPlay(d.file, etBuildDrumEvents(d.len)) });
+        });
+
+        function rpOpenEngineTest() {
+            rpOpenList('SOUND ENGINE TEST', ET_ENTRIES, (entry, btn) => {
+                initAudio();
+                const sec = entry.play();
+                btn.classList.add('playing');
+                setTimeout(() => btn.classList.remove('playing'), sec * 1000 + 100);
             });
         }
 
@@ -6841,6 +6992,11 @@
             if (lower === 'bgm') {
                 rpAdd('bot', '배경음악 목록을 열어요.');
                 rpOpenBgmList();
+                return;
+            }
+            if (lower === 'soundengine') {
+                rpAdd('bot', '사운드 엔진 테스트 목록을 열어요.');
+                rpOpenEngineTest();
                 return;
             }
             if (lower === 'soundefect' || lower === 'soundeffect' || lower === 'sfx') {
@@ -9623,7 +9779,7 @@
         if (wi === bgmWorld) return;
         bgmWorld = wi;
         var data = BGM_BY_WORLD[wi];
-        playToneSequence('bgm', data.tracks, data.drum, function () { return mode === 'playing'; }, function () { return 1; });
+        playToneSequence('bgm', data.tracks, data.drum, function () { return mode === 'playing'; }, function () { return 1; }, data.drumRates, drumOptsOf(data));
     }
 
     function beginRules() {
