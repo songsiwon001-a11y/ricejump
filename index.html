@@ -6850,7 +6850,7 @@
             startStage(false);
         }
 
-        function rpOpenList(title, entries, onClick, optionsOf) {
+        function rpOpenList(title, entries, onClick, optionsOf, direct) {
             stopPreview();
             document.getElementById('rp-list-title').textContent = title;
             rpList.innerHTML = '';
@@ -6877,7 +6877,14 @@
                     dl.className = 'rp-dl';
                     dl.setAttribute('aria-label', '다운로드');
                     dl.innerHTML = RP_DL_ICON;
-                    dl.addEventListener('click', e => { e.stopPropagation(); dlShowPopup(entry.name, opts); });
+                    dl.addEventListener('click', e => {
+                        e.stopPropagation();
+                        if (direct) {
+                            opts[0].make().then(blob => mmDownload(blob, opts[0].file)).catch(() => {});
+                        } else {
+                            dlShowPopup(entry.name, opts);
+                        }
+                    });
                     row.appendChild(dl);
                     rpList.appendChild(row);
                 } else {
@@ -6912,7 +6919,7 @@
                 entry.play();
                 btn.classList.add('playing');
                 setTimeout(() => btn.classList.remove('playing'), 300);
-            }, sfxOptions);
+            }, sfxOptions, true);
         }
 
         function rpOpenVibList() {
@@ -6953,19 +6960,19 @@
             if (soundEngine === 'sf2026super') {
                 const B = SF_FILES_DEFAULT;
                 return [
-                    { label: '펄스 25%', mode: 'sample', kind: 'note', file: B.bell.file, base: B.bell.base, notes: N.p25 },
+                    { label: '벨', mode: 'sample', kind: 'note', file: B.bell.file, base: B.bell.base, notes: N.p25 },
                     { label: '네모파', mode: 'sample', kind: 'note', file: B.square.file, base: B.square.base, notes: N.sq },
-                    { label: '펄스 12.5%', mode: 'sample', kind: 'note', file: B.saw.file, base: B.saw.base, notes: N.p125 },
-                    { label: '세모파', mode: 'sample', kind: 'note', file: B.piano.file, base: B.piano.base, notes: N.tri },
+                    { label: '톱니파', mode: 'sample', kind: 'note', file: B.saw.file, base: B.saw.base, notes: N.p125 },
+                    { label: '피아노', mode: 'sample', kind: 'note', file: B.piano.file, base: B.piano.base, notes: N.tri },
                     noiseFile,
                     { label: 'srjs', mode: 'sample', kind: 'note', file: B.srjs.file, base: B.srjs.base, notes: N.srjs }
                 ];
             }
             const tone = (label, wave, notes) => ({ label: label, mode: 'tone', wave: wave, kind: 'note', notes: notes });
             return [
-                tone('펄스 25%', 'sine', N.p25),
+                tone('사인파', 'sine', N.p25),
                 tone('네모파', 'square', N.sq),
-                tone('펄스 12.5%', 'sawtooth', N.p125),
+                tone('톱니파', 'sawtooth', N.p125),
                 tone('세모파', 'triangle', N.tri),
                 { label: '노이즈', mode: 'tone', wave: 'noise', kind: 'noise', steps: ET_NOISE_STEPS }
             ];
@@ -7508,11 +7515,52 @@
             }
         }
 
-        function dlBgmWav(entry) {
+        function dlBgmSamples(entry) {
             const f = entry.speed || 1;
             const data = entry.data();
             const seconds = dlLoopSec(data) / f + 0.3;
-            return dlRender(seconds, () => dlScheduleBgm(data, f)).then(s => mmEncodeWav(s, 44100));
+            return dlRender(seconds, () => dlScheduleBgm(data, f));
+        }
+
+        function dlBgmWav(entry) {
+            return dlBgmSamples(entry).then(s => mmEncodeWav(s, 44100));
+        }
+
+        // mp3 인코더는 필요할 때만 불러온다
+        function dlLoadLame() {
+            if (window.lamejs) return Promise.resolve(window.lamejs);
+            return new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';
+                sc.onload = () => resolve(window.lamejs);
+                sc.onerror = () => reject(new Error('lame'));
+                document.head.appendChild(sc);
+            });
+        }
+
+        function dlEncodeMp3(samples, rate) {
+            return dlLoadLame().then(lamejs => {
+                const enc = new lamejs.Mp3Encoder(1, rate, 128);
+                const out = [];
+                const BLOCK = 1152;
+                for (let i = 0; i < samples.length; i += BLOCK) {
+                    const n = Math.min(BLOCK, samples.length - i);
+                    const chunk = new Int16Array(n);
+                    for (let k = 0; k < n; k++) {
+                        const v = Math.max(-1, Math.min(1, samples[i + k]));
+                        chunk[k] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+                    }
+                    const buf = enc.encodeBuffer(chunk);
+                    if (buf.length) out.push(buf);
+                }
+                const end = enc.flush();
+                if (end.length) out.push(end);
+                return new Blob(out, { type: 'audio/mpeg' });
+            });
+        }
+
+        function dlRawFile(url) {
+            return () => fetch(url).then(r => r.blob());
         }
 
         function dlBgmMid(entry) {
@@ -7571,21 +7619,23 @@
         function bgmOptions(entry) {
             if (entry.title || !entry.name) return null;
             if (entry.file) return [
-                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.file) }
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.file) },
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: dlRawFile(entry.file) }
             ];
             if (entry.data) return [
                 { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlBgmWav(entry) },
-                { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlBgmMid(entry)], { type: 'audio/midi' })) }
+                { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlBgmMid(entry)], { type: 'audio/midi' })) },
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: () => dlBgmSamples(entry).then(s => dlEncodeMp3(s, 44100)) }
             ];
             return null;
         }
 
         function sfxOptions(entry) {
             if (entry.file) return [
-                { label: 'mp3로 저장', file: entry.name + '.mp3', make: () => fetch(entry.file).then(r => r.blob()) }
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: dlRawFile(entry.file) }
             ];
             if (entry.el) return [
-                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.el.currentSrc || entry.el.src) }
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: dlRawFile(entry.el.currentSrc || entry.el.src) }
             ];
             if (entry.play) return [
                 { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlRender(entry.len || 4, () => entry.play()).then(s => mmEncodeWav(s, 44100)) }
