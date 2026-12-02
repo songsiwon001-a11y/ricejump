@@ -895,7 +895,6 @@
                     <option value="2.1">rica2.1</option>
                     <option value="rica2.0">rica2.0</option>
                     <option value="rica1.9">rica1.9</option>
-                    <option value="music">rica music</option>
                     <option value="rica1.8">rica1.8</option>
                     <option value="rica1.7">rica1.7</option>
                     <option value="rica1.6">rica1.6</option>
@@ -928,29 +927,6 @@
                     <option value="whisper">소곤거림</option>
                 </select>
             </div>
-            <div id="st-rica-qual-row" class="st-row st-rica-row" hidden>
-                <span>품질</span>
-                <select id="st-voice-qual" class="st-select">
-                    <option value="hq">일반</option>
-                    <option value="basic">고품질</option>
-                </select>
-            </div>
-            <div id="st-rica-singer-row" class="st-row st-rica-row" hidden>
-                <span>가수</span>
-                <select id="st-voice-singer" class="st-select">
-                    <option value="rica">리카</option>
-                    <option value="geun">김근육</option>
-                </select>
-            </div>
-            <div class="st-row">
-                <span>친구 메시지 읽어주기</span>
-                <label class="st-switch"><input id="st-tts" type="checkbox" checked><span class="st-track"></span></label>
-            </div>
-            <div class="st-row">
-                <input id="st-nick" class="st-nick-input" type="text" maxlength="12" placeholder="별명을 입력하세요" autocomplete="off">
-                <button id="st-nick-save" class="st-nick-save" type="button">저장</button>
-            </div>
-        </div>
     </div>
 
     <div id="rp-overlay" class="rp-overlay" hidden>
@@ -7574,7 +7550,8 @@
                 rpOpenBgmList();
                 return;
             }
-            if (lower === 'musicmaker' || lower === '뮤직메이커') {
+            const compact = lower.replace(/\s+/g, '');
+            if (['musicmaker', 'makemusic', '뮤직메이커', '음악만들기'].includes(compact)) {
                 rpAdd('bot', '뮤직메이커를 열어요.');
                 mmOpen();
                 return;
@@ -10624,10 +10601,8 @@
     }
 
     function ricaCall(text, o, done) {
-        var frame = document.getElementById('ricaFrame');
-        var api = frame && frame.contentWindow && frame.contentWindow.ricaSpeak;
-        if (typeof api !== 'function') { done(); return; }
-        api(text, o, done);
+        if (typeof window.ricaSpeak !== 'function') { done(); return; }
+        window.ricaSpeak(text, o, done);
     }
 
     function speakAnn(text, done) {
@@ -11381,5 +11356,1948 @@
         };
     })();
     </script>
-<iframe id="ricaFrame" src="rica2_1.html" allow="autoplay" title="rica voice" aria-hidden="true" tabindex="-1" style="position:absolute;width:0;height:0;border:0;visibility:hidden"></iframe>
+<script>
+(() => {
+  const CODA_L = '\u11AF';
+  const TENSE = [...'ㄲㄸㅃㅆㅉ'];
+  const KEYS = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅓㅗㅜㅡㅣㅐㅔ', CODA_L];
+  const CONSONANTS = new Set([...KEYS.slice(0, 14), CODA_L, ...TENSE]);
+  let tenseOn = false;
+  const CHO  = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+  const JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
+  const JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+  const CHO_MAP = {'ㄲ':'ㄱ','ㄸ':'ㄷ','ㅃ':'ㅂ','ㅆ':'ㅅ','ㅉ':'ㅈ'};
+  const JUNG_MAP = {
+    'ㅏ':['ㅏ'],'ㅐ':['ㅐ'],'ㅑ':['ㅣ','ㅏ'],'ㅒ':['ㅣ','ㅐ'],
+    'ㅓ':['ㅓ'],'ㅔ':['ㅔ'],'ㅕ':['ㅣ','ㅓ'],'ㅖ':['ㅣ','ㅔ'],
+    'ㅗ':['ㅗ'],'ㅘ':['ㅗ','ㅏ'],'ㅙ':['ㅗ','ㅐ'],'ㅚ':['ㅗ','ㅔ'],'ㅛ':['ㅣ','ㅗ'],
+    'ㅜ':['ㅜ'],'ㅝ':['ㅜ','ㅓ'],'ㅞ':['ㅜ','ㅔ'],'ㅟ':['ㅜ','ㅣ'],'ㅠ':['ㅣ','ㅜ'],
+    'ㅡ':['ㅡ'],'ㅢ':['ㅡ','ㅣ'],'ㅣ':['ㅣ']
+  };
+  const JONG_MAP = {
+    'ㄲ':['ㄱ'],'ㄳ':['ㄱ','ㅅ'],'ㄵ':['ㄴ','ㅈ'],'ㄶ':['ㄴ','ㅎ'],'ㄺ':['ㄹ','ㄱ'],'ㄻ':['ㄹ','ㅁ'],
+    'ㄼ':['ㄹ','ㅂ'],'ㄽ':['ㄹ','ㅅ'],'ㄾ':['ㄹ','ㅌ'],'ㄿ':['ㄹ','ㅍ'],'ㅀ':['ㄹ','ㅎ'],'ㅄ':['ㅂ','ㅅ'],'ㅆ':['ㅅ']
+  };
+  const DIGITS = '영일이삼사오육칠팔구';
+  const LETTER = {
+    a:['ㅏ'],e:['ㅔ'],i:['ㅣ'],o:['ㅗ'],u:['ㅓ'],y:['ㅣ'],w:['ㅜ'],
+    b:['ㅂ'],c:['ㅋ'],d:['ㄷ'],f:['ㅍ'],g:['ㄱ'],h:['ㅎ'],j:['ㅈ'],k:['ㅋ'],l:['ㄹ'],m:['ㅁ'],
+    n:['ㄴ'],p:['ㅍ'],q:['ㅋ'],r:['ㄹ'],s:['ㅅ'],t:['ㅌ'],v:['ㅂ'],x:['ㅋ','ㅅ'],z:['ㅈ']
+  };
+  const PAIR = {
+    th:['ㅅ'],sh:['ㅅ','ㅣ'],ch:['ㅊ'],ph:['ㅍ'],ck:['ㅋ'],ng:['ㅇ'],qu:['ㅋ','ㅜ'],
+    wh:['ㅜ'],ee:['ㅣ'],oo:['ㅜ'],ea:['ㅣ'],ai:['ㅔ'],ay:['ㅔ','ㅣ'],oa:['ㅗ'],ou:['ㅏ','ㅜ'],
+    ow:['ㅏ','ㅜ'],au:['ㅗ'],aw:['ㅗ'],ie:['ㅣ'],oy:['ㅗ','ㅣ'],oi:['ㅗ','ㅣ'],ey:['ㅔ','ㅣ']
+  };
+  const VOWEL_PAIR = new Set(['wh','ee','oo','ea','ai','ay','oa','ou','ow','au','aw','ie','oy','oi','ey']);
+  const SONORANT = new Set(['ㄴ','ㅁ','ㄹ']);
+  const PUNCT_NAME = {'.':'마침표',',':'쉼표','?':'물음표',':':'콜론',';':'세미콜론',"'":'어퍼스트로피','"':'쿼테이션'};
+  const PUNCT_NAME_17 = Object.assign({}, PUNCT_NAME, {
+    '!':'느낌표','&':'엔드','^':'웃음','#':'우물정자','@':'골뱅이','*':'별표','(':'괄호 열고',')':'괄호 닫고',
+    '`':'악센트','~':'물결표','\\':'역슬래시','/':'슬래시','-':'대시','=':'등호','_':'밑줄','|':'세로줄','+':'더하기'
+  });
+  const PUNCT_ALIAS ={'’':"'",'‘':"'",'“':'"','”':'"'};
+  const UNKNOWN = '알 수 없는 문자';
+  const GAP_MS = 180;
+  const VOWEL_KEYS = [...'ㅏㅓㅗㅜㅡㅣㅐㅔ'];
+  const VOWELS = new Set(VOWEL_KEYS);
+  const SPECIAL_TAG = '(+rica1.8)';
+  const L_MAX = 0.03;
+  const L_MIN = 0.0001;
+  const HOLD_MIN = 0.012;
+  const HOLD_PERIODS = 4;
+  const HOLD_NOTE = 0.12;
+  const BASIC_REF = {
+    'ㄴ': 440 * Math.pow(2, (54 - 69) / 12),
+    [CODA_L]: 200,
+    'ㅁ': 440 * Math.pow(2, (51 - 69) / 12),
+    'ㅇ': 170,
+    'ㅏ': 225,
+    'ㅓ': 270,
+    'ㅗ': 150,
+    'ㅜ': 180,
+    'ㅡ': 240,
+    'ㅣ': 250,
+    'ㅐ': 200,
+    'ㅔ': 440 * Math.pow(2, (53 - 69) / 12)
+  };
+  const VOICES = [['normal', '일반'], ['natural', '더 자연스러움'], ['whisper', '소곤거림']];
+  const GEUN = [['geun', '김근육']];
+  const SONG_LIST = [['twinkle', '반짝반짝 작은별'], ['airplane', '떴다 떴다 비행기'], ['daisy', 'Daisy Bell'], ['chiikawa', '치이카와 세이렌의 노래']];
+  const withHq = list => [].concat(...list.map(w => [[w[0], w[1]], [w[0] + ':hq', w[1] + ' (고품질)']]));
+  const SONG_VOICES = withHq(SONG_LIST);
+  const SONG_VOICES_20 = withHq(SONG_LIST.concat([['kkutu', '끄투엔딩']]));
+  const CHOIR_SONGS = ['twinkle', 'daisy', 'kkutu'];
+  const pitchVals = {natural: '30', song: '50', normal: '50'};
+  const ERR = '현재 음성 합성 모델에 오류가 발생했습니다.';
+
+  const SHIM = {
+    model: {value: '2.1'}, speed: {value: 'normal'}, voice: {value: 'normal'}, song: {value: 'twinkle'},
+    pitch: {value: '30'}, speedPct: {value: '50'}, punct: {checked: false}, prof: {checked: false},
+    gather: {checked: false}, autotune: {checked: false}, wordNote: {checked: false}, choir: {checked: false},
+    qual: {value: 'hq'}, singer: {value: 'rica'}
+  };
+  const $ = id => SHIM[id] || {value: '', checked: false};
+  const model = SHIM.model;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const raw = {};
+  let ctx = null, failed = false;
+
+  const raw8 = {};
+  let specialPromise = null;
+
+  async function loadWav(url){
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url);
+    const ab = await ctx.decodeAudioData(await r.arrayBuffer());
+    const mono = new Float32Array(ab.length);
+    for (let c = 0; c < ab.numberOfChannels; c++){
+      const d = ab.getChannelData(c);
+      for (let i = 0; i < d.length; i++) mono[i] += d[i] / ab.numberOfChannels;
+    }
+    const thr = 0.006;
+    let s = 0, e = mono.length - 1;
+    while (s < mono.length && Math.abs(mono[s]) < thr) s++;
+    while (e > s && Math.abs(mono[e]) < thr) e--;
+    return mono.subarray(s, e + 1);
+  }
+
+  async function loadAll(){
+    ctx = new AC();
+    await Promise.all(KEYS.map(async k => {
+      try {
+        raw[k] = await loadWav(encodeURIComponent(k) + '.wav');
+      } catch (e) {
+        if (k !== CODA_L) throw e;
+      }
+    }));
+    if (!raw[CODA_L]) raw[CODA_L] = raw['ㄹ'];
+  }
+
+  let tensePromise = null;
+
+  function ensureTense(){
+    if (!tensePromise){
+      tensePromise = Promise.all(TENSE.map(async k => {
+        raw[k] = await loadWav(encodeURIComponent(k) + '.wav');
+      })).then(() => true, () => {
+        tensePromise = null;
+        return false;
+      });
+    }
+    return tensePromise;
+  }
+
+  function ensureSpecial(){
+    if (!specialPromise){
+      specialPromise = Promise.all(VOWEL_KEYS.map(async k => {
+        raw8[k] = await loadWav(encodeURIComponent(k + SPECIAL_TAG) + '.mp3');
+      })).then(() => true, () => {
+        specialPromise = null;
+        return false;
+      });
+    }
+    return specialPromise;
+  }
+
+  const rawG = {};
+  const GREF = {
+    'ㅏ': 200,
+    'ㅐ': 225,
+    'ㅔ': 225,
+    'ㅓ': 440,
+    'ㅗ': 440 * Math.pow(2, (49 - 69) / 12),
+    'ㅜ': 440 * Math.pow(2, (50 - 69) / 12),
+    'ㅡ': 130,
+    'ㅣ': 150
+  };
+  let geunPromise = null;
+  let geunSing = false;
+
+  function ensureGeun(){
+    if (!geunPromise){
+      geunPromise = Promise.all(['ㅏ', 'ㅓ', 'ㅗ', 'ㅜ', 'ㅡ', 'ㅣ', 'ㅐㅔ'].map(async n => {
+        const buf = await loadWav(encodeURIComponent(n + '(김근육)') + '.wav');
+        [...n].forEach(k => { rawG[k] = buf; });
+      })).then(() => true, () => {
+        geunPromise = null;
+        return false;
+      });
+    }
+    return geunPromise;
+  }
+
+  const loading = loadAll().catch(() => {
+    failed = true;
+  });
+
+  const beepLoading = (async () => {
+    try {
+      const r = await fetch('beep.wav');
+      if (!r.ok) return;
+      const ab = await ctx.decodeAudioData(await r.arrayBuffer());
+      const mono = new Float32Array(ab.length);
+      for (let c = 0; c < ab.numberOfChannels; c++){
+        const d = ab.getChannelData(c);
+        for (let i = 0; i < d.length; i++) mono[i] += d[i] / ab.numberOfChannels;
+      }
+      let peak = 0;
+      for (let i = 0; i < mono.length; i++) peak = Math.max(peak, Math.abs(mono[i]));
+      if (peak > 0) for (let i = 0; i < mono.length; i++) mono[i] /= peak;
+      raw.BEEP = mono;
+    } catch (e) {}
+  })();
+
+  function songKey(){
+    if (model.value === 'music') return $('song').value;
+    if (parseFloat(model.value) >= 1.9 && (parseFloat(model.value) >= 2 ? SONG_VOICES_20 : SONG_VOICES).some(v => v[0] === $('voice').value)) return $('voice').value.replace(/:hq$/, '');
+    return null;
+  }
+
+  function pitchKey(){
+    if (songKey()) return 'song';
+    return parseFloat(model.value) >= 1.8 && ($('voice').value === 'normal' || $('voice').value === 'geun') ? 'normal' : 'natural';
+  }
+
+  function pushSyllable(ch, q, mk){
+    const idx = ch.charCodeAt(0) - 0xAC00;
+    const cho = CHO[Math.floor(idx / 588)];
+    const jung = JUNG[Math.floor((idx % 588) / 28)];
+    const jong = JONG[idx % 28];
+    if (mk) q.push({m: 'syl'});
+    if (cho !== 'ㅇ') q.push(tenseOn ? cho : (CHO_MAP[cho] || cho));
+    q.push(...JUNG_MAP[jung]);
+    if (jong){
+      const js = tenseOn && (jong === 'ㄲ' || jong === 'ㅆ') ? [jong] : (JONG_MAP[jong] || [jong]);
+      q.push(...js.map(k => (k === 'ㄹ' ? CODA_L : k)));
+    }
+  }
+
+  function pushText(str, q, mk){
+    for (const ch of str){
+      const c = ch.charCodeAt(0);
+      if (c >= 0xAC00 && c <= 0xD7A3) pushSyllable(ch, q, mk);
+      else if (/\s/.test(ch)) q.push(1);
+    }
+  }
+
+  function englishKeys(word){
+    let w = word.toLowerCase();
+    if (w === 'i') return ['ㅏ','ㅣ'];
+    if (w.length > 2 && /[^aeiouy]e$/.test(w) && /[aiouy]/.test(w.slice(0, -1))) w = w.slice(0, -1);
+    const tokens = [];
+    let i = 0;
+    while (i < w.length){
+      const two = w.substr(i, 2);
+      if (PAIR[two]){
+        tokens.push({k: PAIR[two], v: VOWEL_PAIR.has(two)});
+        i += 2;
+        continue;
+      }
+      const c = w[i];
+      if (i > 0 && c === w[i - 1] && !'aeiou'.includes(c)){ i++; continue; }
+      let keys = LETTER[c];
+      const next = w[i + 1];
+      if (next && 'eiy'.includes(next)){
+        if (c === 'c') keys = ['ㅅ'];
+        if (c === 'g') keys = ['ㅈ'];
+      }
+      if (keys) tokens.push({k: keys, v: 'aeiouyw'.includes(c)});
+      i++;
+    }
+    const out = [];
+    tokens.forEach((t, n) => {
+      out.push(...t.k);
+      const nx = tokens[n + 1];
+      if (!t.v && nx && !nx.v && t.k[0] !== 'ㅇ'){
+        const afterVowel = n > 0 && tokens[n - 1].v;
+        const sonorant = t.k.length === 1 && SONORANT.has(t.k[0]);
+        if (!(sonorant && afterVowel)) out.push('ㅡ');
+      }
+    });
+    return out;
+  }
+
+  const PROFANITY = /씨발|시발(?!점|역)|씨팔|시팔|지랄|썅놈|썅|병신|개새끼|좆|존나|미친놈|미친년|염병|ㅅㅂ|ㅆㅂ|ㅈㄹ|ㅂㅅ/g;
+
+  const STRONG_WORDS = ['씨발','시발','씨팔','시팔','씨빨','시빨','씨벌','시벌','ㅅ발','ㅆ발','ㅅ팔','ㅆ팔','지랄','썅놈','썅','개새끼','개세끼','개색기','좆','존나','존내','조낸','졸라','미친놈','미친년','염병','ㅅㅂ','ㅆㅂ','ㅂㅅ','ㅈㄹ'];
+  const STRONG_EXCEPT = {'시발':['점','역']};
+
+  function toSkeleton(text){
+    const els = [];
+    let seg = 0, gap = false, i = 0;
+    for (const ch of text){
+      const a = i;
+      i += ch.length;
+      const code = ch.codePointAt(0);
+      let el = null;
+      if (code >= 0xAC00 && code <= 0xD7A3){
+        const idx = code - 0xAC00;
+        const cho = CHO[Math.floor(idx / 588)];
+        const jong = JONG[idx % 28];
+        el = {c: cho === 'ㅇ' ? '' : cho, v: JUNG[Math.floor((idx % 588) / 28)], j: jong ? (JONG_MAP[jong] ? JONG_MAP[jong][0] : jong) : ''};
+      } else if (/[ㄱ-ㅎ]/.test(ch)){
+        el = {c: ch, v: '', j: ''};
+      } else if (/[ㅏ-ㅣ]/.test(ch)){
+        el = {c: '', v: ch, j: ''};
+      } else if (/[cC]/.test(ch)){
+        el = {c: 'ㅆ', v: 'ㅣ', j: ''};
+      } else if (/[sSxX]/.test(ch)){
+        el = {c: 'ㅅ', v: 'ㅣ', j: ''};
+      } else if (ch === '8'){
+        el = {c: 'ㅍ', v: 'ㅏ', j: 'ㄹ'};
+      } else if (ch !== '\n' && /[\s\p{P}\p{S}\p{N}]/u.test(ch)){
+        gap = true;
+        continue;
+      }
+      if (!el){
+        els.push(null);
+        seg = 0;
+        gap = false;
+        continue;
+      }
+      const gapped = gap;
+      let joined = false;
+      if (gap){
+        joined = seg === 1;
+        if (!joined) els.push(null);
+        seg = 0;
+        gap = false;
+      }
+      el.a = a;
+      el.b = i;
+      el.joined = joined;
+      el.gapBefore = gapped;
+      el.mj = false;
+      els.push(el);
+      seg++;
+    }
+    const list = [];
+    for (const el of els){
+      const p = list[list.length - 1];
+      if (!el){
+        if (p) list.push(null);
+        continue;
+      }
+      if (p){
+        if (el.c === '' && el.v && el.v === p.v && !p.j){
+          p.j = el.j;
+          p.b = el.b;
+          p.mj = p.mj || el.joined;
+          continue;
+        }
+        if (el.c === p.c && el.v === p.v && el.j === p.j){
+          p.b = el.b;
+          p.mj = p.mj || el.joined;
+          continue;
+        }
+      }
+      list.push(el);
+    }
+    let skel = '';
+    const offs = [];
+    for (const el of list){
+      offs.push(skel.length);
+      skel += el ? el.c + el.v + el.j + '|' : '#|';
+    }
+    return {skel, offs, list};
+  }
+
+  const esc = s => s.replace(/\|/g, '\\|');
+  const skelOf = w => toSkeleton(w).skel;
+  const STRONG_RE = (() => {
+    const parts = STRONG_WORDS.map(w => {
+      const ex = STRONG_EXCEPT[w];
+      return esc(skelOf(w)) + (ex ? '(?!' + ex.map(x => esc(skelOf(x))).join('|') + ')' : '');
+    });
+    parts.sort((x, y) => y.length - x.length);
+    parts.push('[ㅂㅃ](?![ㅗㅛ])[ㅏ-ㅣ]ㅇ\\|[ㅅㅆ]ㅣㄴ\\|(?!ㄴㅕㄴ\\|)');
+    return new RegExp('(?<![^|])(?:' + parts.join('|') + ')', 'g');
+  })();
+
+  function detectStrong(text){
+    const {skel, offs, list} = toSkeleton(text);
+    const found = [];
+    for (const m of skel.matchAll(STRONG_RE)){
+      const e1 = offs.indexOf(m.index);
+      if (e1 < 0) continue;
+      const next = offs.indexOf(m.index + m[0].length);
+      const e2 = next < 0 ? list.length - 1 : next - 1;
+      let spanned = false;
+      for (let e = e1; e <= e2; e++){
+        if (list[e].mj || (e > e1 && list[e].joined)) spanned = true;
+      }
+      if (spanned){
+        const nx = list[e2 + 1];
+        if (nx && !nx.gapBefore) continue;
+      }
+      found.push({index: list[e1].a, length: list[e2].b - list[e1].a});
+    }
+    return found;
+  }
+
+  const EN_BASE = ['fuck','fuk','fck','fvck','phuck','fuc','shit','sht','shet','shyt','shite','bitch','biatch','bastard','asshole','ass','dick','cunt','pussy','whore','slut','wtf','stfu'];
+  const EN_PRE = 'mother|dumb|jack|bull|horse|dip|holy|fat|lazy|smart|bad';
+  const EN_SUF = 's|es|ed|er|ers|ing|in|y|ie|head|heads|face|hole|holes|wit|up|off';
+
+  function letterPattern(word){
+    let out = '', i = 0;
+    while (i < word.length){
+      let j = i;
+      while (j < word.length && word[j] === word[i]) j++;
+      const c = 'aeiou'.includes(word[i]) ? '[' + word[i] + '*]' : word[i];
+      out += c + (j - i > 1 ? '{' + (j - i) + ',}' : '+');
+      i = j;
+    }
+    return out;
+  }
+
+  const EN_RE = new RegExp('^(?:' + EN_PRE + ')?(?:' + EN_BASE.map(letterPattern).join('|') + ')(?:' + EN_SUF + ')?$');
+
+  function detectEnglish(text){
+    const found = [];
+    for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-Za-z@$][A-Za-z@$*01345]*/g)){
+      const tok = m[0].replace(/\*+$/, '');
+      const norm = tok.toLowerCase().replace(/@/g, 'a').replace(/\$/g, 's').replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
+      if (EN_RE.test(norm)) found.push({index: m.index, length: tok.length});
+    }
+    return found;
+  }
+
+  function readNumber(raw){
+    const d = raw.replace(/,/g, '');
+    if (d.length > 16 || (d.length > 1 && d[0] === '0')) return [...d].map(c => DIGITS[+c]).join('');
+    if (/^0+$/.test(d)) return DIGITS[0];
+    const UNITS = ['', '만', '억', '조'];
+    const SMALL = ['', '십', '백', '천'];
+    const groups = [];
+    for (let i = d.length; i > 0; i -= 4) groups.unshift(d.slice(Math.max(0, i - 4), i));
+    let out = '';
+    groups.forEach((g, gi) => {
+      if (!parseInt(g, 10)) return;
+      let s = '';
+      [...g].forEach((c, ci) => {
+        const n = +c;
+        if (!n) return;
+        const pos = g.length - 1 - ci;
+        s += (n === 1 && pos > 0 ? '' : DIGITS[n]) + SMALL[pos];
+      });
+      const unit = UNITS[groups.length - 1 - gi];
+      if (unit === '만' && s === '일') s = '';
+      out += s + unit;
+    });
+    return out;
+  }
+
+  function findProfanity(text, ver){
+    if (ver >= 1.6) return detectStrong(text).concat(detectEnglish(text)).sort((x, y) => x.index - y.index);
+    if (ver >= 1.5) return detectStrong(text);
+    return [...text.matchAll(PROFANITY)].map(m => ({index: m.index, length: m[0].length}));
+  }
+
+  function buildQueue(text, ver, punctOn, bleep, gather){
+    tenseOn = ver >= 2.1;
+    if (!bleep) return buildSegment(text, ver, punctOn, gather);
+    const q = [];
+    let last = 0;
+    for (const m of findProfanity(text, ver)){
+      if (m.index < last) continue;
+      q.push(...buildSegment(text.slice(last, m.index), ver, punctOn, gather));
+      q.push('BEEP');
+      last = m.index + m.length;
+    }
+    q.push(...buildSegment(text.slice(last), ver, punctOn, gather));
+    return q;
+  }
+
+  function buildSegment(text, ver, punctOn, gather){
+    const q = [];
+    const re = gather ? /[A-Za-z]+|\d{1,3}(?:,\d{3})+|\d+|[\s\S]/gu : /[A-Za-z]+|[\s\S]/gu;
+    const parts = text.match(re) || [];
+    const mk = ver >= 1.8;
+    parts.forEach((p, n) => {
+      if (/^[A-Za-z]+$/.test(p)){
+        if (ver >= 1.2){
+          if (mk) q.push({m: 'free'});
+          q.push(...englishKeys(p));
+        }
+        return;
+      }
+      const code = p.charCodeAt(0);
+      if (code >= 0xAC00 && code <= 0xD7A3){
+        pushSyllable(p, q, mk);
+      } else if (gather && /^\d/.test(p)){
+        const decimal = n >= 2 && parts[n - 1] === '.' && /\d$/.test(parts[n - 2]);
+        pushText(decimal ? [...p].filter(c => /\d/.test(c)).map(c => DIGITS[+c]).join('') : readNumber(p), q, mk);
+      } else if (ver >= 1.2 && code >= 48 && code <= 57){
+        pushSyllable(DIGITS[code - 48], q, mk);
+      } else if (JUNG_MAP[p]){
+        if (mk) q.push({m: 'free'});
+        q.push(...JUNG_MAP[p]);
+      } else if (KEYS.includes(p) || CHO_MAP[p] || JONG_MAP[p]){
+        if (mk) q.push({m: 'free'});
+        q.push(...(CHO_MAP[p] ? [tenseOn ? p : CHO_MAP[p]] : JONG_MAP[p] ? JONG_MAP[p].map(k => (k === 'ㄹ' ? CODA_L : k)) : [p]));
+      } else if (p === '\n'){
+        q.push(2);
+      } else if (/\s/.test(p)){
+        q.push(1);
+      } else if (ver >= 1.3){
+        const mark = PUNCT_ALIAS[p] || p;
+        if (mk && '.?!,'.includes(mark)){
+          const prevD = n > 0 && /\d/.test(parts[n - 1]);
+          const nextD = n + 1 < parts.length && /\d/.test(parts[n + 1]);
+          if (!(prevD && nextD)) q.push({m: mark});
+        }
+        const names = ver >= 1.7 ? PUNCT_NAME_17 : PUNCT_NAME;
+        if (names[mark]){
+          if (!punctOn) return;
+          const prev = n > 0 ? parts[n - 1] : '';
+          const name = mark === '.' && /[0-9]$/.test(prev) ? '쩜' : names[mark];
+          q.push(0.5);
+          pushText(name, q, mk);
+          q.push(0.5);
+        } else if (/[\p{P}\p{S}]/u.test(p)){
+          if (ver >= 1.7 && !punctOn) return;
+          q.push(0.5);
+          pushText(UNKNOWN, q, mk);
+          q.push(0.5);
+        }
+      }
+    });
+    return q;
+  }
+
+  function applySpeed(q, mode, natural){
+    if (mode !== 'vslow' && mode !== 'slow') return q;
+    const out = [];
+    for (const it of q){
+      if (natural && typeof it === 'string' && VOWELS.has(it)){
+        out.push(mode === 'vslow' ? {v: it, d: 2} : it);
+        continue;
+      }
+      out.push(it);
+      if (typeof it === 'string' && it !== 'BEEP' && (mode === 'vslow' || CONSONANTS.has(it))) out.push(it);
+    }
+    return out;
+  }
+
+  function repeatPieces(q, cRep, vRep, natural){
+    if (cRep === 1 && vRep === 1) return q;
+    const out = [];
+    for (const it of q){
+      if (typeof it !== 'string' || it === 'BEEP'){
+        out.push(it);
+        continue;
+      }
+      if (VOWELS.has(it)){
+        if (natural) out.push(vRep > 1 ? {v: it, d: vRep} : it);
+        else for (let i = 0; i < vRep; i++) out.push(it);
+      } else {
+        for (let i = 0; i < cRep; i++) out.push(it);
+      }
+    }
+    return out;
+  }
+
+  function cutTail(V, keep){
+    if (keep >= 1) return V;
+    const n = Math.min(V.length, Math.max(Math.min(V.length, 1024), Math.round(V.length * keep)));
+    const out = V.slice(0, n);
+    const f = Math.min(n >> 1, 360);
+    for (let i = 0; i < f; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / f);
+    return out;
+  }
+
+  function merge(q, sr, whisper, keep = 1, semis = 0, geun = false, cutAll = false){
+    const memo = {};
+    const piece = k => {
+      if (k in memo) return memo[k];
+      const gv = geun && VOWELS.has(k);
+      let buf = gv ? rawG[k] : whisper && VOWELS.has(k) ? raw8[k] : raw[k];
+      if (buf && (VOWELS.has(k) || (cutAll && k !== 'BEEP')) && keep < 1) buf = cutTail(buf, keep);
+      const ref = gv ? GREF[k] : BASIC_REF[k];
+      if (buf && !whisper && semis && ref){
+        const f = Math.min(1 / L_MIN, Math.max(1 / L_MAX, ref * Math.pow(2, semis / 12)));
+        buf = loopVoice(buf, ref, buf.length, 0, sr / f, 0, false, sr, 0.001, 0.003);
+      }
+      memo[k] = buf;
+      return buf;
+    };
+    const parts = [];
+    let total = 0;
+    for (const it of q){
+      if (typeof it === 'number'){
+        const n = Math.round(sr * GAP_MS / 1000 * it);
+        parts.push(n); total += n;
+      } else if (typeof it === 'string'){
+        const buf = piece(it);
+        if (buf){
+          parts.push(buf); total += buf.length;
+        }
+      }
+    }
+    const out = new Float32Array(total);
+    let pos = 0;
+    for (const p of parts){
+      if (typeof p === 'number') pos += p;
+      else { out.set(p, pos); pos += p.length; }
+    }
+    return out;
+  }
+
+  const markCache = new WeakMap();
+
+  function estimatePeriod(x, sr){
+    const N = x.length;
+    const lo = Math.floor(sr / 450), hi = Math.floor(sr / 70);
+    const s0 = Math.floor(N * 0.3);
+    const W = Math.min(Math.floor(N * 0.4), 4000, N - s0 - hi - 1);
+    if (W < hi) return 0;
+    const sc = [];
+    for (let l = lo; l <= hi; l++){
+      let c = 0;
+      for (let i = 0; i < W; i++) c += x[s0 + i] * x[s0 + i + l];
+      sc.push(c);
+    }
+    let k0 = 1;
+    while (k0 < sc.length && sc[k0] <= sc[k0 - 1]) k0++;
+    let mx = 0;
+    for (let k = k0; k < sc.length; k++) mx = Math.max(mx, sc[k]);
+    if (!(mx > 0)) return 0;
+    for (let k = k0; k < sc.length; k++){
+      if (sc[k] >= 0.9 * mx){
+        let m = k;
+        while (m + 1 < sc.length && sc[m + 1] >= sc[m]) m++;
+        let d = 0;
+        if (m > 0 && m + 1 < sc.length){
+          const a = sc[m - 1], b = sc[m], c = sc[m + 1];
+          const den = a - 2 * b + c;
+          if (den !== 0) d = 0.5 * (a - c) / den;
+        }
+        return lo + m + d;
+      }
+    }
+    return 0;
+  }
+
+  function pulseMarks(V, sr){
+    if (markCache.has(V)) return markCache.get(V);
+    let marks = null;
+    const P = estimatePeriod(V, sr);
+    const N = V.length;
+    if (P > 8 && N > 4 * P){
+      let pos = 0, mx = 0, mn = 0;
+      const c0 = Math.floor(N * 0.3), c1 = Math.min(N - 1, Math.floor(N * 0.3 + 1.5 * P));
+      for (let i = c0; i <= c1; i++){
+        if (V[i] > mx){ mx = V[i]; }
+        if (V[i] < mn){ mn = V[i]; }
+      }
+      const sg = mx >= -mn ? 1 : -1;
+      let best = -Infinity;
+      for (let i = c0; i <= c1; i++){
+        if (sg * V[i] > best){ best = sg * V[i]; pos = i; }
+      }
+      const peakIn = (a, b) => {
+        let bi = -1, bv = -Infinity;
+        for (let i = Math.max(1, Math.ceil(a)); i <= Math.min(N - 2, Math.floor(b)); i++){
+          const v = sg * V[i];
+          if (v > bv && v >= sg * V[i - 1] && v >= sg * V[i + 1]){ bv = v; bi = i; }
+        }
+        if (bi < 0) return -1;
+        const y0 = sg * V[bi - 1], y1 = sg * V[bi], y2 = sg * V[bi + 1];
+        const den = y0 - 2 * y1 + y2;
+        return den !== 0 ? bi + 0.5 * (y0 - y2) / den : bi;
+      };
+      const fw = [pos];
+      let cur = pos;
+      for (;;){
+        const nx = peakIn(cur + 0.85 * P, cur + 1.15 * P);
+        if (nx < 0) break;
+        fw.push(nx);
+        cur = nx;
+      }
+      const bw = [];
+      cur = pos;
+      for (;;){
+        const nx = peakIn(cur - 1.15 * P, cur - 0.85 * P);
+        if (nx < 0) break;
+        bw.push(nx);
+        cur = nx;
+      }
+      marks = bw.reverse().concat(fw);
+      if (marks.length < 3) marks = null;
+    }
+    markCache.set(V, marks);
+    return marks;
+  }
+
+  function pulseIndex(marks, x){
+    let a = 0, b = marks.length - 1;
+    while (b - a > 1){
+      const m = (a + b) >> 1;
+      if (marks[m] <= x) a = m; else b = m;
+    }
+    return Math.abs(marks[a] - x) <= Math.abs(marks[b] - x) ? a : b;
+  }
+
+  function snapMark(marks, x){
+    return marks[pulseIndex(marks, x)];
+  }
+
+  function synthVowel(V, d, tot, off, e, level, sr, rnd, pf = null, pm = null, fine = false){
+    const N = V.length;
+    const len = Math.max(1, Math.round(N * d));
+    const out = new Float32Array(len);
+    const lo = L_MIN * sr, hi = L_MAX * sr;
+    const base = L_MAX * Math.pow(L_MIN / L_MAX, level) * sr;
+    const period = pf ? (t => Math.min(hi, Math.max(lo, pf(t))) || lo) : (t => {
+      const u = tot > 0 ? (off + t) / tot : 0;
+      const st = e.s0 + (e.s1 - e.s0) * u;
+      const p = base * Math.pow(2, -st / 12) * (1 + 0.012 * (rnd() - 0.5));
+      return Math.min(hi, Math.max(lo, p)) || lo;
+    });
+    const marks = [0];
+    const centers = [];
+    let t = 0, frameEnd = 0, pc = 0;
+    while (t < len + 1){
+      if (t >= frameEnd){
+        const hold = pm ? (fine ? Math.max(0.003 * sr, period(t)) : Math.max(0.006 * sr, 2 * period(t))) : Math.max(HOLD_MIN * sr, HOLD_PERIODS * period(t));
+        pc = Math.min(N - 1, Math.max(0, (t + hold / 2) / d));
+        if (pm) pc = snapMark(pm, pc);
+        frameEnd = t + hold;
+      }
+      centers.push(pc);
+      t += period(t);
+      marks.push(t);
+    }
+    for (let k = 0; k < centers.length; k++){
+      const tk = marks[k];
+      const left = k > 0 ? marks[k - 1] : tk;
+      const right = marks[k + 1];
+      const from = k > 0 ? Math.ceil(left) : 0;
+      const to = Math.min(len - 1, Math.floor(right));
+      for (let n = from; n <= to; n++){
+        const w = n < tk
+          ? 0.5 - 0.5 * Math.cos(Math.PI * (n - left) / (tk - left))
+          : 0.5 + 0.5 * Math.cos(Math.PI * (n - tk) / (right - tk));
+        const pos = centers[k] + (n - tk);
+        const i0 = Math.floor(pos);
+        const f = pos - i0;
+        const a = i0 >= 0 && i0 < N ? V[i0] : 0;
+        const b = i0 + 1 >= 0 && i0 + 1 < N ? V[i0 + 1] : 0;
+        out[n] += w * (a + (b - a) * f);
+      }
+    }
+    const fade = Math.min(Math.round(0.002 * sr), len >> 2);
+    for (let i = 0; i < fade; i++){
+      const g = 0.5 - 0.5 * Math.cos(Math.PI * i / fade);
+      out[i] *= g;
+      out[len - 1 - i] *= g;
+    }
+    let so = 0, sv = 0;
+    for (let i = 0; i < len; i++) so += out[i] * out[i];
+    for (let i = 0; i < N; i++) sv += V[i] * V[i];
+    const ro = Math.sqrt(so / len), rv = Math.sqrt(sv / N);
+    if (ro > 1e-6 && rv > 0){
+      const g = Math.min(4, Math.max(0.25, rv / ro));
+      for (let i = 0; i < len; i++) out[i] *= g;
+    }
+    return out;
+  }
+
+  function synthNucleus(parts, level, sr, rnd, pf, fine = false){
+    const lens = parts.map(x => Math.max(1, Math.round(x.V.length * x.d)));
+    const starts = [];
+    let len = 0;
+    lens.forEach(l => { starts.push(len); len += l; });
+    const lo = L_MIN * sr, hi = L_MAX * sr;
+    const period = t => Math.min(hi, Math.max(lo, pf(t))) || lo;
+    const bnd = [];
+    for (let j = 1; j < parts.length; j++){
+      bnd.push({b: starts[j], X: Math.max(2, Math.min(0.03 * sr, 0.5 * Math.min(lens[j - 1], lens[j])))});
+    }
+    const ramp = (t, q) => Math.min(1, Math.max(0, (t - (q.b - q.X / 2)) / q.X));
+    const wt = (j, t) => {
+      let w = 1;
+      if (j > 0) w *= ramp(t, bnd[j - 1]);
+      if (j < parts.length - 1) w *= 1 - ramp(t, bnd[j]);
+      return w;
+    };
+    const outs = parts.map(() => new Float32Array(len));
+    if (fine && parts.every(x => x.pm)){
+      const sums = parts.map(() => new Float32Array(len));
+      let u = 0;
+      while (u < len + 1){
+        for (let j = 0; j < parts.length; j++){
+          const wj = wt(j, u);
+          if (wj <= 0) continue;
+          const x = parts[j], pm = x.pm, V = x.V, N = V.length;
+          const tau = Math.min(N - 1, Math.max(0, (u - starts[j]) / x.d));
+          let k0 = pulseIndex(pm, tau);
+          if (pm[k0] > tau && k0 > 0) k0--;
+          const k1 = Math.min(pm.length - 1, k0 + 1);
+          const gap = pm[k1] - pm[k0];
+          const al = gap > 0 ? Math.min(1, Math.max(0, (tau - pm[k0]) / gap)) : 0;
+          const W = Math.max(8, gap > 0 ? gap : k0 > 0 ? pm[k0] - pm[k0 - 1] : 100);
+          const from = Math.max(0, Math.ceil(u - W));
+          const to = Math.min(len - 1, Math.floor(u + W));
+          const sample = p => {
+            const i0 = Math.floor(p);
+            const f = p - i0;
+            const a = i0 >= 0 && i0 < N ? V[i0] : 0;
+            const b = i0 + 1 >= 0 && i0 + 1 < N ? V[i0 + 1] : 0;
+            return a + (b - a) * f;
+          };
+          for (let n = from; n <= to; n++){
+            const w = 0.5 + 0.5 * Math.cos(Math.PI * (n - u) / W);
+            const v = (1 - al) * sample(pm[k0] + (n - u)) + al * sample(pm[k1] + (n - u));
+            outs[j][n] += wj * w * v;
+            sums[j][n] += wj * w;
+          }
+        }
+        u += period(u);
+      }
+      for (let j = 0; j < parts.length; j++){
+        for (let n = 0; n < len; n++) outs[j][n] /= Math.max(sums[j][n], 1);
+      }
+    }
+    const st = parts.map(() => ({pc: 0, end: 0}));
+    const marks = [0];
+    const centers = [];
+    let t = 0;
+    while (!(fine && parts.every(x => x.pm)) && t < len + 1){
+      const cs = [];
+      for (let j = 0; j < parts.length; j++){
+        const x = parts[j], c = st[j];
+        if (t >= c.end){
+          const hold = x.pm ? (fine ? Math.max(0.003 * sr, period(t)) : Math.max(0.006 * sr, 2 * period(t))) : Math.max(HOLD_MIN * sr, HOLD_PERIODS * period(t));
+          let pc = Math.min(x.V.length - 1, Math.max(0, (t + hold / 2 - starts[j]) / x.d));
+          if (x.pm) pc = snapMark(x.pm, pc);
+          c.pc = pc;
+          c.end = t + hold;
+        }
+        cs.push(c.pc);
+      }
+      centers.push(cs);
+      t += period(t);
+      marks.push(t);
+    }
+    for (let k = 0; k < centers.length; k++){
+      const tk = marks[k];
+      const left = k > 0 ? marks[k - 1] : tk;
+      const right = marks[k + 1];
+      const from = k > 0 ? Math.ceil(left) : 0;
+      const to = Math.min(len - 1, Math.floor(right));
+      for (let j = 0; j < parts.length; j++){
+        const wj = wt(j, tk);
+        if (wj <= 0) continue;
+        const V = parts[j].V, N = V.length;
+        for (let n = from; n <= to; n++){
+          const w = n < tk
+            ? 0.5 - 0.5 * Math.cos(Math.PI * (n - left) / (tk - left))
+            : 0.5 + 0.5 * Math.cos(Math.PI * (n - tk) / (right - tk));
+          const pos = centers[k][j] + (n - tk);
+          const i0 = Math.floor(pos);
+          const f = pos - i0;
+          const a = i0 >= 0 && i0 < N ? V[i0] : 0;
+          const b = i0 + 1 >= 0 && i0 + 1 < N ? V[i0 + 1] : 0;
+          outs[j][n] += wj * w * (a + (b - a) * f);
+        }
+      }
+    }
+    const out = new Float32Array(len);
+    for (let j = 0; j < parts.length; j++){
+      let a = starts[j] + (j > 0 ? Math.floor(bnd[j - 1].X / 2) : 0);
+      let b = starts[j] + lens[j] - (j < parts.length - 1 ? Math.floor(bnd[j].X / 2) : 0);
+      if (b - a < 16){ a = starts[j]; b = starts[j] + lens[j]; }
+      let so = 0, sv = 0;
+      for (let i = a; i < b; i++) so += outs[j][i] * outs[j][i];
+      const V = parts[j].V;
+      for (let i = 0; i < V.length; i++) sv += V[i] * V[i];
+      const ro = Math.sqrt(so / (b - a)), rv = Math.sqrt(sv / V.length);
+      const g = ro > 1e-6 && rv > 0 ? Math.min(4, Math.max(0.25, rv / ro)) : 1;
+      for (let i = 0; i < len; i++) out[i] += g * outs[j][i];
+    }
+    const fade = Math.min(Math.round(0.002 * sr), len >> 2);
+    for (let i = 0; i < fade; i++){
+      const g = 0.5 - 0.5 * Math.cos(Math.PI * i / fade);
+      out[i] *= g;
+      out[len - 1 - i] *= g;
+    }
+    return out;
+  }
+
+  function mergeNatural(q, sr, level, keep = 1, cutAll = false){
+    const cuts = {};
+    const rcuts = {};
+    const rawOf = k => (cutAll && keep < 1 && k !== 'BEEP' && raw[k] ? (rcuts[k] || (rcuts[k] = cutTail(raw[k], keep))) : raw[k]);
+    const vowelOf = k => (keep < 1 && raw8[k] ? (cuts[k] || (cuts[k] = cutTail(raw8[k], keep))) : raw8[k]);
+    let seed = 20261107;
+    const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const events = [];
+    let nuc = null;
+    for (const it of q){
+      let v = null;
+      if (typeof it === 'string'){
+        if (VOWELS.has(it)) v = {k: it, d: 1};
+      } else if (it && it.v){
+        v = {k: it.v, d: it.d};
+      }
+      if (v){
+        if (!nuc){
+          nuc = {t: 'n', segs: []};
+          events.push(nuc);
+        }
+        nuc.segs.push(v);
+        continue;
+      }
+      nuc = null;
+      if (it && (it.m === 'syl' || it.m === 'free')) continue;
+      if (typeof it === 'number') events.push({t: 'p', n: it});
+      else if (it && it.m) events.push({t: 'm', m: it.m});
+      else events.push({t: 'r', k: it});
+    }
+
+    const lens = [];
+    let phrase = [], wid = 0, j = 0;
+    const finish = type => {
+      const m = phrase.length;
+      let prev = 0;
+      phrase.forEach((e, i) => {
+        const decl = type === 'q' ? -Math.min(0.12 * i, 1.4) : -Math.min(0.22 * i, 2.6);
+        let acc = 0;
+        if (e.j === 0) acc = lens[e.wid] > 1 ? -0.5 : 0;
+        else if (e.j === 1) acc = 1.2;
+        else if (e.j === 2) acc = 0.6;
+        const target = decl + acc;
+        e.s0 = i === 0 ? target : prev;
+        let end = target;
+        if (i === m - 1) end += type === 'q' ? 5.5 : type === 'c' ? 1.2 : -3;
+        else if (type === 'q' && i === m - 2) end += 1;
+        e.s1 = end;
+        prev = end;
+      });
+      phrase = [];
+    };
+    for (const e of events){
+      if (e.t === 'n'){
+        e.wid = wid;
+        e.j = j++;
+        lens[wid] = (lens[wid] || 0) + 1;
+        phrase.push(e);
+      } else if (e.t === 'p'){
+        if (j > 0){ wid++; j = 0; }
+        if (e.n >= 2 && phrase.length) finish('d');
+      } else if (e.t === 'm'){
+        if (j > 0){ wid++; j = 0; }
+        if (phrase.length) finish(e.m === '?' ? 'q' : e.m === ',' ? 'c' : 'd');
+      }
+    }
+    if (phrase.length) finish('d');
+
+    const chunks = [];
+    let total = 0;
+    const add = a => { chunks.push(a); total += a.length; };
+    for (const e of events){
+      if (e.t === 'n'){
+        let tot = 0;
+        for (const s of e.segs) if (raw8[s.k]) tot += vowelOf(s.k).length * s.d;
+        let off = 0;
+        for (const s of e.segs){
+          const V = vowelOf(s.k);
+          if (!V) continue;
+          add(synthVowel(V, s.d, tot, off, e, level, sr, rnd));
+          off += V.length * s.d;
+        }
+      } else if (e.t === 'p'){
+        add(new Float32Array(Math.round(sr * GAP_MS / 1000 * e.n)));
+      } else if (e.t === 'r' && raw[e.k]){
+        add(rawOf(e.k));
+      }
+    }
+    const out = new Float32Array(total);
+    let pos = 0, peak = 0;
+    for (const c of chunks){
+      out.set(c, pos);
+      pos += c.length;
+    }
+    for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+    if (peak > 0.98) for (let i = 0; i < out.length; i++) out[i] *= 0.98 / peak;
+    return out;
+  }
+
+  const PARTICLE_SIG = new Set(['ㄹㅡ', 'ㅡ' + CODA_L, 'ㅡㄴ', 'ㄴㅡㄴ', 'ㅣ', 'ㄱㅏ']);
+  let breathBuf = null;
+  let breathPromise = null;
+
+  function ensureBreath(){
+    if (!breathPromise){
+      breathPromise = loadWav('breath.wav').then(b => {
+        breathBuf = b;
+        return true;
+      }, () => false);
+    }
+    return breathPromise;
+  }
+
+  function gagSound(sr, rnd){
+    const srcs = ['ㅓ', 'ㅡ', 'ㅏ'].map(k => raw8[k]).filter(Boolean);
+    if (!srcs.length) return new Float32Array(0);
+    const on = raw['ㄲ'] || raw['ㄱ'];
+    const co = raw['ㄱ'];
+    const len = Math.round(sr * (1.1 + 0.5 * rnd()));
+    const body = new Float32Array(len);
+    let t = 0;
+    while (t < len){
+      const V = srcs[Math.floor(rnd() * srcs.length)];
+      const u = t / len;
+      const glen = Math.round(sr * (0.018 + 0.05 * rnd()));
+      const rate = (0.35 + 0.35 * rnd()) * (1 - 0.4 * u);
+      const need = Math.ceil(glen * rate) + 2;
+      if (V.length > need){
+        const st = Math.floor(rnd() * (V.length - need));
+        const env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(u, 0.6))), 0.8);
+        const amp = env * (0.35 + 0.65 * rnd());
+        for (let i = 0; i < glen && t + i < len; i++){
+          const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / glen);
+          body[t + i] += w * amp * cubicAt(V, st + i * rate);
+        }
+      }
+      t += Math.max(1, Math.round(glen * (0.55 + 0.9 * rnd())));
+    }
+    for (let i = 0; i < len; i++) body[i] *= 0.55 + 0.45 * Math.abs(Math.sin(Math.PI * 14 * i / sr));
+    const ref = srcs[0];
+    let rv = 0, ro = 0;
+    for (let i = 0; i < ref.length; i++) rv += ref[i] * ref[i];
+    for (let i = 0; i < len; i++) ro += body[i] * body[i];
+    rv = Math.sqrt(rv / ref.length);
+    ro = Math.sqrt(ro / len);
+    if (ro > 1e-6){
+      const g = Math.min(6, rv / ro);
+      for (let i = 0; i < len; i++) body[i] *= g;
+    }
+    const tail = co ? co.subarray(0, Math.min(co.length, Math.round(0.08 * sr))) : new Float32Array(0);
+    return join([on || new Float32Array(0), body, tail]);
+  }
+
+  const HUMAN_LEX = [
+    {sig: ['ㅏㄴ', 'ㄴㅣㅓㅇ', 'ㅎㅏ', 'ㅅㅔ', 'ㅣㅗ'], f: [[200], [260], [310], [270], [270]], d: [0.125, 0.125, 0.125, 0.125, 0.5]},
+    {sig: ['ㅈㅏㅁ', 'ㅅㅣ', 'ㅁㅏㄴ', 'ㅣㅗ'], f: [[150], [160], [150], [150, 310]], d: [0.15, 0.1, 0.15, 0.1]}
+  ];
+
+  function mergeHuman(q, sr, level, keep = 1, cutAll = false, smooth = false){
+    const cuts = {};
+    const rcuts = {};
+    const rawOf = k => (cutAll && keep < 1 && k !== 'BEEP' && raw[k] ? (rcuts[k] || (rcuts[k] = cutTail(raw[k], keep))) : raw[k]);
+    const vowelOf = k => (keep < 1 && raw8[k] ? (cuts[k] || (cuts[k] = cutTail(raw8[k], keep))) : raw8[k]);
+    let seed = 20261107;
+    const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    let events = [];
+    const sylList = [];
+    let nuc = null, cur = null, sy = -1, brk = false;
+    for (const it of q){
+      let v = null;
+      if (typeof it === 'string'){
+        if (cur && it !== 'BEEP') cur.keys.push(it);
+        if (VOWELS.has(it)) v = {k: it, d: 1};
+      } else if (it && it.v){
+        v = {k: it.v, d: it.d};
+      }
+      if (v){
+        if (!nuc){
+          nuc = {t: 'n', segs: [], sy};
+          events.push(nuc);
+        }
+        nuc.segs.push(v);
+        continue;
+      }
+      nuc = null;
+      if (it && it.m === 'syl'){
+        sy++;
+        cur = {sy, keys: [], brk};
+        brk = false;
+        sylList.push(cur);
+        continue;
+      }
+      if (it && it.m === 'free'){
+        cur = null;
+        continue;
+      }
+      if (typeof it === 'number'){
+        events.push({t: 'p', n: it});
+        cur = null;
+        brk = true;
+      } else if (it && it.m){
+        events.push({t: 'm', m: it.m});
+        cur = null;
+        brk = true;
+      } else {
+        events.push({t: 'r', k: it, sy});
+      }
+    }
+
+    events.forEach(e => {
+      if (e.t === 'n' && e.segs.length > 1) e.segs[0].d *= 0.3;
+    });
+
+    const lex = {};
+    for (let i = 0; i < sylList.length; i++){
+      for (const L of HUMAN_LEX){
+        const n = L.sig.length;
+        if (i + n > sylList.length) continue;
+        let ok = true;
+        for (let k = 0; k < n; k++){
+          const x = sylList[i + k];
+          if (x.keys.join('') !== L.sig[k] || (k > 0 && x.brk)){
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        for (let k = 0; k < n; k++) lex[sylList[i + k].sy] = {f: L.f[k], d: L.d[k] * keep};
+        i += n - 1;
+        break;
+      }
+    }
+    for (const e of events){
+      if (e.t !== 'n' || !lex[e.sy]) continue;
+      const L = lex[e.sy];
+      const total = L.d * sr;
+      let cons = 0;
+      for (const x of events) if (x.t === 'r' && x.sy === e.sy && raw[x.k]) cons += rawOf(x.k).length;
+      let have = 0;
+      for (const s of e.segs){
+        const V = vowelOf(s.k);
+        if (V) have += V.length * s.d;
+      }
+      if (have > 0){
+        const sc = Math.max(0.35 * total, total - cons) / have;
+        e.segs.forEach(s => { s.d *= sc; });
+      }
+      e.fixed = true;
+      e.fa = L.f.length > 1 ? [[0.1, L.f[0]], [0.95, L.f[1]]] : [[0.5, L.f[0]]];
+    }
+
+    let lastN = -1;
+    events.forEach((e, i) => { if (e.t === 'n') lastN = i; });
+    const planned = [];
+    let run = 0, since = 0, word = [];
+    events.forEach((e, i) => {
+      if (e.t === 'p' || e.t === 'm'){
+        const tail = word[word.length - 1];
+        if (tail && i < lastN && since >= 12 && tail.sy >= 0 && sylList[tail.sy]){
+          const sig = sylList[tail.sy].keys.join('');
+          const need = sig === 'ㅣ' || sig === 'ㄱㅏ' ? 3 : 2;
+          if (PARTICLE_SIG.has(sig) && word.length >= need){
+            planned.push({t: 'br', pt: 'c'});
+            since = 0;
+          }
+        }
+        planned.push(e);
+        const end = e.t === 'p' ? e.n >= 2 : e.m === '.' || e.m === '?' || e.m === '!';
+        if (end){
+          if (i < lastN) planned.push({t: 'br', pt: 'd'});
+          since = 0;
+        }
+        run = 0;
+        word = [];
+        return;
+      }
+      planned.push(e);
+      if (e.t === 'n'){
+        e.r = run++;
+        since++;
+        word.push(e);
+        if (run >= 130 && i < lastN){
+          planned.push({t: 'gag'}, {t: 'br', pt: 'x'});
+          run = 0;
+          since = 0;
+          word = [];
+        }
+      }
+    });
+    events = planned;
+
+    const lens = [];
+    let phrase = [], wid = 0, j = 0;
+    const finish = type => {
+      const m = phrase.length;
+      const span = Math.max(1, Math.min(m - 1, 28));
+      phrase.forEach((e, i) => {
+        if (e.fixed) return;
+        const p = Math.min(1, i / span);
+        const center = 290 + (200 - 290) * p;
+        const amp = 40 + (50 - 40) * p;
+        const wpos = (e.wid - phrase[0].wid) + (smooth && lens[e.wid] > 1 ? e.j / lens[e.wid] : 0);
+        const wander = Math.sin(2 * Math.PI * wpos / 3.5 + 0.9);
+        const wl = lens[e.wid];
+        const jr = wl > 1 ? e.j / (wl - 1) : 0.5;
+        const shape = 0.3 * Math.sin(Math.PI * jr) - 0.1;
+        const r = e.r || 0;
+        const f = (center + amp * (0.85 * wander + 0.4 * shape)) * (r > 30 ? Math.pow(2, -2.6 * Math.pow(Math.min(1, (r - 30) / 99), 1.4)) : 1);
+        if (i === m - 1 && type !== 'x'){
+          if (type === 'q') e.fa = [[0.2, f], [1, f * 1.45]];
+          else if (type === 'c') e.fa = [[0.4, f], [1, f * 1.1]];
+          else e.fa = [[0.3, f], [1, f * 0.86]];
+        } else {
+          e.fa = [[0.5, f]];
+        }
+      });
+      phrase = [];
+    };
+    for (const e of events){
+      if (e.t === 'n'){
+        e.wid = wid;
+        e.j = j++;
+        lens[wid] = (lens[wid] || 0) + 1;
+        phrase.push(e);
+      } else if (e.t === 'p'){
+        if (j > 0){ wid++; j = 0; }
+        if (e.n >= 2 && phrase.length) finish('d');
+      } else if (e.t === 'm'){
+        if (j > 0){ wid++; j = 0; }
+        if (phrase.length) finish(e.m === '?' ? 'q' : e.m === ',' ? 'c' : 'd');
+      } else if (e.t === 'br'){
+        if (j > 0){ wid++; j = 0; }
+        if (phrase.length) finish(e.pt);
+      }
+    }
+    if (phrase.length) finish('d');
+
+    let T = 0;
+    const xs = [], ys = [];
+    for (const e of events){
+      if (e.t === 'n'){
+        let L = 0;
+        for (const s of e.segs){
+          const V = vowelOf(s.k);
+          if (V) L += Math.max(1, Math.round(V.length * s.d));
+        }
+        e.start = T;
+        for (const a of e.fa){
+          const x = T + a[0] * L;
+          if (xs.length && x <= xs[xs.length - 1]) continue;
+          xs.push(x);
+          ys.push(Math.log2(a[1]));
+        }
+        T += L;
+      } else if (e.t === 'p'){
+        T += Math.round(sr * GAP_MS / 1000 * e.n);
+      } else if (e.t === 'br'){
+        e.audio = breathBuf || new Float32Array(Math.round(0.4 * sr));
+        T += e.audio.length;
+      } else if (e.t === 'gag'){
+        e.audio = gagSound(sr, rnd);
+        T += e.audio.length;
+      } else if (e.t === 'r' && raw[e.k]){
+        T += rawOf(e.k).length;
+      }
+    }
+    const cnt = xs.length;
+    const slope = new Float64Array(cnt);
+    if (cnt > 2){
+      const dk = [], del = [];
+      for (let i = 0; i < cnt - 1; i++){
+        dk.push(xs[i + 1] - xs[i]);
+        del.push((ys[i + 1] - ys[i]) / dk[i]);
+      }
+      for (let i = 1; i < cnt - 1; i++){
+        if (del[i - 1] * del[i] <= 0){
+          slope[i] = 0;
+        } else {
+          const w1 = 2 * dk[i] + dk[i - 1], w2 = dk[i] + 2 * dk[i - 1];
+          slope[i] = (w1 + w2) / (w1 / del[i - 1] + w2 / del[i]);
+        }
+      }
+    }
+    let ki = 0;
+    const logAt = t => {
+      if (!cnt) return Math.log2(250);
+      if (t <= xs[0]) return ys[0];
+      if (t >= xs[cnt - 1]) return ys[cnt - 1];
+      while (ki > 0 && xs[ki] > t) ki--;
+      while (ki < cnt - 2 && xs[ki + 1] <= t) ki++;
+      const h = xs[ki + 1] - xs[ki];
+      const u = (t - xs[ki]) / h;
+      const u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * ys[ki] + (u3 - 2 * u2 + u) * h * slope[ki]
+        + (-2 * u3 + 3 * u2) * ys[ki + 1] + (u3 - u2) * h * slope[ki + 1];
+    };
+    const step = Math.max(1, Math.round((smooth ? 0.08 : 0.03) * sr));
+    const nv = [];
+    const noiseAt = t => {
+      const g = t / step;
+      const i = Math.floor(g);
+      const f = g - i;
+      while (nv.length <= i + 3) nv.push(rnd() - 0.5);
+      if (!smooth){
+        const w = 0.5 - 0.5 * Math.cos(Math.PI * f);
+        return nv[i] + (nv[i + 1] - nv[i]) * w;
+      }
+      const a = i > 0 ? nv[i - 1] : nv[i], b = nv[i], c = nv[i + 1], d = nv[i + 2];
+      return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+    };
+    const shift = Math.pow(2, (level - 0.3) * Math.log2(L_MAX / L_MIN));
+
+    const chunks = [];
+    let total = 0;
+    const add = a => { chunks.push(a); total += a.length; };
+    for (const e of events){
+      if (e.t === 'n'){
+        const parts = [];
+        for (const s of e.segs){
+          const V = vowelOf(s.k);
+          if (V) parts.push({V, d: s.d, pm: pulseMarks(V, sr)});
+        }
+        if (parts.length){
+          const t0 = e.start;
+          const pf = t => sr / (Math.pow(2, logAt(t0 + t)) * shift * (1 + 0.008 * noiseAt(t0 + t)));
+          add(parts.length > 1 || (smooth && parts[0].pm)
+            ? synthNucleus(parts, level, sr, rnd, pf, smooth)
+            : synthVowel(parts[0].V, parts[0].d, 0, 0, null, level, sr, rnd, pf, parts[0].pm, smooth));
+        }
+      } else if (e.t === 'p'){
+        add(new Float32Array(Math.round(sr * GAP_MS / 1000 * e.n)));
+      } else if (e.t === 'br' || e.t === 'gag'){
+        add(e.audio);
+      } else if (e.t === 'r' && raw[e.k]){
+        add(rawOf(e.k));
+      }
+    }
+    const out = new Float32Array(total);
+    let pos = 0, peak = 0;
+    for (const c of chunks){
+      out.set(c, pos);
+      pos += c.length;
+    }
+    for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+    if (peak > 0.98) for (let i = 0; i < out.length; i++) out[i] *= 0.98 / peak;
+    return out;
+  }
+
+  const NOTE_SEMI = {c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11};
+
+  function parseSong(str){
+    const tk = str.trim().split(/\s+/);
+    const notes = [];
+    const num = /^\d*\.?\d+s?$/;
+    let i = 0;
+    while (i + 1 < tk.length){
+      const a = tk[i].toLowerCase(), b = tk[i + 1].toLowerCase();
+      if (b === 'silent' && num.test(a)){
+        notes.push({silent: true, d: parseFloat(a)});
+      } else if (a === 'silent' && num.test(b)){
+        notes.push({silent: true, d: parseFloat(b)});
+      } else {
+        const m = /^([a-g])(#?)(\d)$/.exec(a);
+        if (m){
+          const midi = 12 * (Number(m[3]) + 1) + NOTE_SEMI[m[1]] + (m[2] ? 1 : 0);
+          notes.push({f: 440 * Math.pow(2, (midi - 69) / 12), d: parseFloat(b)});
+        }
+      }
+      i += 2;
+    }
+    return notes;
+  }
+
+  const SONGS = {
+    twinkle: parseSong('c4 0.5 c4 0.5 g4 0.5 g4 0.5 a4 0.5 a4 0.5 g4 1 f4 0.5 f4 0.5 e4 0.5 e4 0.5 d4 0.5 d4 0.5 c4 1 g4 0.5 g4 0.5 f4 0.5 f4 0.5 e4 0.5 e4 0.5 d4 1 g4 0.5 g4 0.5 f4 0.5 f4 0.5 e4 0.5 e4 0.5 d4 1 c4 0.5 c4 0.5 g4 0.5 g4 0.5 a4 0.5 a4 0.5 g4 1 f4 0.5 f4 0.5 e4 0.5 e4 0.5 d4 0.5 d4 0.5 c4 1'),
+    airplane: parseSong('e4 0.5 d4 0.5 c4 0.5 d4 0.5 e4 0.5 e4 0.5 e4 1 d4 0.5 d4 0.5 d4 1 e4 0.5 g4 0.5 g4 1 e4 0.5 d4 0.5 c4 0.5 d4 0.5 e4 0.5 e4 0.5 e4 1 d4 0.5 d4 0.5 e4 0.5 d4 0.5 c4 2'),
+    kkutu: parseSong('f4 0.15s g4 0.15s a#4 0.3s f4 0.3s a#4 0.3s d5 0.3s c5 0.3s f4 0.15s a4 0.15s c5 0.3s d#5 0.3s d5 0.3s g4 0.15s a#4 0.15s d#5 0.15s d5 0.15s c5 0.15s a#4 0.15s f5 0.9s d5 0.15s f5 0.15s g5 0.15s d#5 0.15s g5 0.15s a5 0.15s a#5 0.3s g5 0.3s f5 0.15s e5 0.15s f5 0.15s g5 0.15s f5 0.3s d5 0.3s c5 0.15s g4 0.15s f5 0.15s g5 0.15s f5 0.3s c5 0.3s a#4 0.9s f4 0.15s g4 0.15s a#4 0.3s f4 0.3s a#4 0.3s d5 0.3s c5 0.3s f4 0.15s a4 0.15s c5 0.3s d#5 0.3s d5 0.3s g4 0.15s a#4 0.15s d#5 0.15s d5 0.15s c5 0.15s a#4 0.15s f5 0.9s d5 0.15s f5 0.15s g5 0.15s d#5 0.15s g5 0.15s a5 0.15s a#5 0.3s g5 0.3s f5 0.15s e5 0.15s f5 0.15s g5 0.15s f5 0.3s d5 0.3s c5 0.15s g4 0.15s f5 0.15s g5 0.15s f5 0.3s c5 0.3s a#4 0.9s a#4 0.15s a4 0.15s g4 0.9s f4 0.3s d#4 0.6s 0.3s silent d#4 0.3s d4 0.3s d#4 0.3s d4 0.3s c4 0.3s a#3 0.6s f4 0.6s c4 0.6s a4 0.3s g4 0.3s f4 0.3s g4 0.3s f4 0.3s d#4 0.3s d4 0.3s c#4 0.3s d4 0.3s d#4 0.3s d4 0.6s a#3 0.3s a#3 0.3s f#4 0.9s f4 0.3s d#4 0.6s a#4 0.3s c5 0.3s d5 0.3s c#5 0.3s d5 0.3s d#5 0.3s d5 0.6s a#4 0.3s b4 0.3s c5 0.6s g4 0.3s d5 0.3s c5 0.3s a#4 0.3s a4 0.4s g5 0.3s f5 2.4s f4 0.15s g4 0.15s a#4 0.3s f4 0.3s a#4 0.3s d5 0.3s c5 0.3s f4 0.15s a4 0.15s c5 0.3s d#5 0.3s d5 0.3s g4 0.15s a#4 0.15s d#5 0.15s d5 0.15s c5 0.15s a#4 0.15s f5 0.9s d5 0.15s f5 0.15s g5 0.15s d#5 0.15s g5 0.15s a5 0.15s a#5 0.3s g5 0.3s f5 0.15s e5 0.15s f5 0.15s g5 0.15s f5 0.3s d5 0.3s c5 0.15s g4 0.15s f5 0.15s g5 0.15s f5 0.3s c5 0.3s a#4 0.9s'),
+    chiikawa: parseSong('d4 0.4s c5 0.8s a4 0.4s b4 0.8s g4 0.4s a4 0.8s a4 0.2s c5 0.2s b4 0.8s d4 0.4s c5 0.8s a4 0.4s b4 0.8s g4 0.4s a4 0.8s a4 0.2s c5 0.2s b4 1.6s a4 0.2s a4 0.2s a4 0.4s f4 0.4s g4 0.2s g4 0.2s a4 0.4s a#4 0.4s c5 0.4s c5 0.4s d#5 0.4s d5 1.2s a#4 0.1s a#4 0.1s a#4 0.1s a#4 0.1s c5 0.2s c5 0.1s d5 0.8s 1s silent f4 0.8s f4 0.8s e4 0.8s f4 1.6s'),
+    daisy: parseSong('g4 0.9s e4 0.9s c4 0.9s g3 0.9s a3 0.3s b3 0.3s c4 0.3s a3 0.6s c4 0.3 g3 1.8s d4 0.9s g4 0.9s e4 0.9s c4 0.9s a3 0.3s b3 0.3s c4 0.3s d4 0.6s e4 0.3s d4 1.5s e4 0.3s f4 0.3s e4 0.3s d4 0.3s g4 0.6s e4 0.3s d4 0.3s c4 1.2s d4 0.3s e4 0.6s c4 0.3s a3 0.6s c4 0.3s a3 0.3s g3 1.2s g3 0.3s c4 0.6s e4 0.3s d4 0.6s g3 0.3 c4 0.6s e4 0.3s d4 0.3s e4 0.3s f4 0.3s g4 0.3s e4 0.3s c4 0.3s d4 0.6s g3 0.3s c4 1.8s')
+  };
+
+  function noteFreq(name){
+    const m = /^([a-g])(#?)(\d)$/.exec(name.toLowerCase());
+    const midi = 12 * (Number(m[3]) + 1) + NOTE_SEMI[m[1]] + (m[2] ? 1 : 0);
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function voicePart(names, lead){
+    const ts = names.trim().split(/\s+/);
+    const n = lead.filter(x => !x.silent).length;
+    const m = ts.length;
+    const T = Math.min(3, m, n);
+    let k = 0;
+    return lead.map(nt => {
+      if (nt.silent) return nt;
+      const j = k++;
+      const t = j >= n - T ? m - (n - j) : Math.min(j, m - T - 1);
+      return {f: noteFreq(ts[t]), d: nt.d};
+    });
+  }
+
+  function octaveDown(lead){
+    return lead.map(n => (n.silent ? n : {f: n.f / 2, d: n.d}));
+  }
+
+  function syncPart(lead, str, starts, lag){
+    const onsets = [];
+    let t = 0;
+    lead.forEach(n => {
+      if (!n.silent) onsets.push(t);
+      t += n.d;
+    });
+    const pat = parseSong(str);
+    const notes = [];
+    starts.forEach(e => {
+      let u = onsets[e < 0 ? onsets.length + e : e] + lag;
+      pat.forEach(nt => {
+        const at = onsets.findIndex(o => Math.abs(o - u) < 1e-4);
+        if (at >= 0) notes.push({at, f: nt.f, d: nt.d});
+        u += nt.d;
+      });
+    });
+    return {sync: true, notes};
+  }
+
+  const CHOIR = {
+    kkutu: [
+      syncPart(SONGS.kkutu, 'd4 0.3s a#3 0.3s d4 0.3s f4 0.3s d#4 0.3s c4 0.3s d#4 0.3s f4 0.3s d4 0.6s a#3 0.3s d4 0.3s f4 0.9s f4 0.3s g4 0.3s g4 0.15s a4 0.15s a#4 0.3s g4 0.3s f4 0.3s f4 0.15s g4 0.15s f4 0.3s d4 0.3s c4 0.15s d#4 0.15s f4 0.15s g4 0.15s f4 0.3s c4 0.3s a#3 0.9s', [40, -40], 0.3)
+    ],
+    twinkle: [
+      voicePart('g3 g3 e4 e4 f4 f4 e4 d4 d4 c4 c4 b3 b3 c4 e4 e4 d4 d4 c4 c4 b3 e4 e4 d4 d4 c4 c4 b3 g3 g3 e4 e4 f4 f4 e4 d4 d4 c4 c4 b3 b3 c4', SONGS.twinkle),
+      voicePart('e3 e3 c4 c4 a3 a3 c4 b3 b3 g3 g3 d3 d3 e3 g3 g3 a3 a3 g3 g3 f3 g3 g3 a3 a3 g3 g3 g3 e3 e3 c4 c4 a3 a3 c4 b3 b3 g3 g3 d3 d3 e3', SONGS.twinkle),
+      octaveDown(SONGS.twinkle)
+    ],
+    daisy: [
+      voicePart('e4 c4 g3 e3 f3 g3 a3 f3 a3 e3 b3 d4 c4 g3 b3 e3 f#3 a3 c4 g3 a3 g3 b3 a3 g3 b3 g3 e3 f3 e3 g3 f3 a3 f3 e3 e3 e3 g3 f3 g2 f3 g3 f3 g2 g3 e3 c3 d3 g2 c3', SONGS.daisy),
+      voicePart('c4 g3 e3 c3 c3 f3 a3 c3 a3 c3 g3 g3 e3 g3 f#3 e3 b3 f#3 f#3 g3 g3 g3 g3 g3 g3 g3 c3 c3 b3 c3 c4 f3 f4 c3 c4 c3 c3 c3 c3 c3 c4 g3 g4 c3 c4 g3 g4 g3 c3 c4 c3 g3 g4 c3', SONGS.daisy),
+      octaveDown(SONGS.daisy)
+    ]
+  };
+
+  function splitSyllable(run){
+    let i = 0;
+    const on = [];
+    while (i < run.length && !VOWELS.has(run[i])) on.push(run[i++]);
+    const nuc = [];
+    while (i < run.length && VOWELS.has(run[i])) nuc.push(run[i++]);
+    const co = run.slice(i).filter(k => !VOWELS.has(k));
+    return {on, nuc: nuc.length ? nuc : ['ㅡ'], co};
+  }
+
+  function groupEnglish(tokens){
+    const n = tokens.length;
+    let i = 0;
+    let on = [];
+    while (i < n && !VOWELS.has(tokens[i])) on.push(tokens[i++]);
+    if (i >= n) return [{on, nuc: ['ㅡ'], co: []}];
+    const out = [];
+    while (i < n){
+      const nuc = [];
+      while (i < n && VOWELS.has(tokens[i])) nuc.push(tokens[i++]);
+      const cons = [];
+      while (i < n && !VOWELS.has(tokens[i])) cons.push(tokens[i++]);
+      let co = [], next = [];
+      if (i >= n) co = cons;
+      else if (cons.length >= 2){
+        co = [cons[0]];
+        next = cons.slice(1);
+      } else next = cons;
+      out.push({on, nuc, co});
+      on = next;
+    }
+    return out;
+  }
+
+  function toSyllables(q){
+    const out = [];
+    let run = [], single = false;
+    const flush = () => {
+      if (run.length){
+        if (single) out.push(splitSyllable(run));
+        else out.push(...groupEnglish(run));
+      }
+      run = [];
+      single = false;
+    };
+    for (const it of q){
+      if (typeof it === 'string' && it !== 'BEEP'){
+        run.push(it);
+        continue;
+      }
+      flush();
+      if (it === 'BEEP') out.push({beep: true});
+      else if (it && it.m === 'syl') single = true;
+      else if (typeof it === 'number' && it >= 1) out.push({wb: true});
+    }
+    flush();
+    return out;
+  }
+
+  function join(list){
+    let n = 0;
+    for (const a of list) n += a.length;
+    const out = new Float32Array(n);
+    let p = 0;
+    for (const a of list){
+      out.set(a, p);
+      p += a.length;
+    }
+    return out;
+  }
+
+  function clip(sig, n){
+    const out = sig.slice(0, Math.max(0, n));
+    const f = Math.min(out.length, 220);
+    for (let i = 0; i < f; i++) out[out.length - 1 - i] *= i / f;
+    return out;
+  }
+
+  function sustain(V, len, tOff, Ls, prevLs, vib, sr, fin, fout){
+    const N = V.length;
+    const out = new Float32Array(len);
+    if (len < 2 || N < 8) return out;
+    const a = N * 0.2, b = N * 0.8;
+    const nF = Math.max(1, Math.round(len / (HOLD_NOTE * sr)));
+    const H = len / nF;
+    const centerOf = f => a + (b - a) * (Math.min(nF - 1, Math.max(0, f)) + 0.5) / nF;
+    const glide = 0.045 * sr;
+    const period = t => {
+      const T = tOff + t;
+      let p = Ls;
+      if (prevLs && T < glide) p = prevLs * Math.pow(Ls / prevLs, T / glide);
+      if (vib){
+        const sec = T / sr;
+        const depth = 0.15 * Math.min(1, Math.max(0, (sec - 0.25) / 0.3));
+        p *= Math.pow(2, -depth * Math.sin(2 * Math.PI * 5.5 * sec) / 12);
+      }
+      return p;
+    };
+    const rd = pos => {
+      const i0 = Math.floor(pos), f = pos - i0;
+      const x0 = i0 >= 0 && i0 < N ? V[i0] : 0;
+      const x1 = i0 + 1 >= 0 && i0 + 1 < N ? V[i0 + 1] : 0;
+      return x0 + (x1 - x0) * f;
+    };
+    const marks = [0];
+    let t = 0;
+    while (t < len + 1){
+      t += period(t);
+      marks.push(t);
+    }
+    for (let k = 0; k + 1 < marks.length; k++){
+      const tk = marks[k];
+      const left = k > 0 ? marks[k - 1] : tk;
+      const right = marks[k + 1];
+      const x = tk / H - 0.5;
+      const j = Math.floor(x);
+      const u = Math.min(1, Math.max(0, x - j));
+      const jA = Math.min(nF - 1, Math.max(0, j));
+      const jB = Math.min(nF - 1, Math.max(0, j + 1));
+      let gA = 1, gB = 0;
+      if (jA !== jB){
+        gA = Math.cos(Math.PI * u / 2);
+        gB = Math.sin(Math.PI * u / 2);
+      }
+      const pcA = centerOf(jA), pcB = centerOf(jB);
+      const from = k > 0 ? Math.ceil(left) : 0;
+      const to = Math.min(len - 1, Math.floor(right));
+      for (let n = from; n <= to; n++){
+        const w = n < tk
+          ? 0.5 - 0.5 * Math.cos(Math.PI * (n - left) / (tk - left))
+          : 0.5 + 0.5 * Math.cos(Math.PI * (n - tk) / (right - tk));
+        const d = n - tk;
+        out[n] += w * (gB > 0 ? gA * rd(pcA + d) + gB * rd(pcB + d) : rd(pcA + d));
+      }
+    }
+    let so = 0, sv = 0;
+    for (let i = 0; i < len; i++) so += out[i] * out[i];
+    const ia = Math.floor(a), ib = Math.floor(b);
+    for (let i = ia; i < ib; i++) sv += V[i] * V[i];
+    const ro = Math.sqrt(so / len), rv = Math.sqrt(sv / Math.max(1, ib - ia));
+    if (ro > 1e-6 && rv > 0){
+      const g = Math.min(4, Math.max(0.25, rv / ro));
+      for (let i = 0; i < len; i++) out[i] *= g;
+    }
+    const fi = Math.min(Math.round(fin * sr), len >> 1);
+    const fo = Math.min(Math.round(fout * sr), len >> 1);
+    for (let i = 0; i < fi; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fi);
+    for (let i = 0; i < fo; i++) out[len - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fo);
+    return out;
+  }
+
+  function cubicAt(x, p){
+    const N = x.length;
+    const i1 = Math.floor(p), f = p - i1;
+    const g = i => (i >= 0 && i < N ? x[i] : 0);
+    const y0 = g(i1 - 1), y1 = g(i1), y2 = g(i1 + 1), y3 = g(i1 + 2);
+    return y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)));
+  }
+
+  function pitchShift(x, rate){
+    const n = Math.max(1, Math.floor((x.length - 1) / rate) + 1);
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = cubicAt(x, i * rate);
+    return out;
+  }
+
+  function loopVoice(V, ref, len, tOff, Ls, prevLs, vib, sr, fin, fout){
+    const N = V.length;
+    const out = new Float32Array(len);
+    if (len < 2 || N < 8) return out;
+    const P0 = sr / ref;
+    const K = Math.max(1, Math.floor(0.6 * N / P0));
+    const LL = Math.min(K * P0, N * 0.9);
+    let X = LL / 4;
+    let s0 = Math.max(X, Math.floor(0.2 * N));
+    if (s0 + LL > N - 1) s0 = Math.max(0, N - 1 - LL);
+    X = Math.min(X, s0);
+    const e0 = s0 + LL;
+    const glide = 0.045 * sr;
+    let pos = 0;
+    for (let n = 0; n < len; n++){
+      const T = tOff + n;
+      let p = Ls;
+      if (prevLs && T < glide) p = prevLs * Math.pow(Ls / prevLs, T / glide);
+      if (vib){
+        const sec = T / sr;
+        const depth = 0.15 * Math.min(1, Math.max(0, (sec - 0.25) / 0.3));
+        p *= Math.pow(2, -depth * Math.sin(2 * Math.PI * 5.5 * sec) / 12);
+      }
+      const q = pos >= e0 ? s0 + ((pos - s0) % LL) : pos;
+      if (X > 0 && q >= e0 - X){
+        const w = (q - (e0 - X)) / X;
+        out[n] = (1 - w) * cubicAt(V, q) + w * cubicAt(V, q - LL);
+      } else {
+        out[n] = cubicAt(V, q);
+      }
+      pos += sr / (p * ref);
+    }
+    const fi = Math.min(Math.round(fin * sr), len >> 1);
+    const fo = Math.min(Math.round(fout * sr), len >> 1);
+    for (let i = 0; i < fi; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fi);
+    for (let i = 0; i < fo; i++) out[len - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fo);
+    return out;
+  }
+
+  function vowelPart(nuc, VT, Ls, prevLs, vib, sr, basic){
+    const useG = basic && geunSing;
+    const srcOf = k => (useG && rawG[k] ? rawG[k] : raw[k]);
+    const refOf = k => (useG && rawG[k] ? GREF[k] : BASIC_REF[k]);
+    const keys = nuc.filter(k => (basic && BASIC_REF[k] ? srcOf(k) : raw8[k]));
+    if (!keys.length || VT < 2) return new Float32Array(Math.max(0, VT));
+    let w;
+    if (keys.length === 1){
+      w = [1];
+    } else if (keys.length === 2){
+      const x = keys[0], y = keys[1];
+      const firstShort = x === 'ㅣ' || ((x === 'ㅗ' || x === 'ㅜ') && y !== 'ㅣ') || (x === 'ㅜ' && y === 'ㅣ');
+      w = firstShort ? [0.25, 0.75] : [0.75, 0.25];
+    } else {
+      w = keys.map(() => 1 / keys.length);
+    }
+    const parts = [];
+    let used = 0;
+    keys.forEach((k, i) => {
+      const last = i === keys.length - 1;
+      const len = last ? VT - used : Math.round(VT * w[i]);
+      const fi = i === 0 ? 0.015 : 0.008, fo = last ? 0.04 : 0.008;
+      parts.push(basic && BASIC_REF[k]
+        ? loopVoice(srcOf(k), refOf(k), len, used, Ls, prevLs, vib, sr, fi, fo)
+        : sustain(raw8[k], len, used, Ls, prevLs, vib, sr, fi, fo));
+      used += len;
+    });
+    return join(parts);
+  }
+
+  function sing(sy, total, L, prevL, sr, basic){
+    if (sy.beep){
+      const bo = new Float32Array(total);
+      const bp = raw.BEEP;
+      if (bp){
+        const rate = 1 / (L * 610);
+        const full = Math.floor((bp.length - 1) / rate) + 1;
+        const n = Math.min(total, full);
+        const g = i => (i >= 0 && i < bp.length ? bp[i] : 0);
+        for (let i = 0; i < n; i++){
+          const pos = i * rate;
+          const i1 = Math.floor(pos), f = pos - i1;
+          const y0 = g(i1 - 1), y1 = g(i1), y2 = g(i1 + 1), y3 = g(i1 + 2);
+          bo[i] = y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)));
+        }
+        if (full > total){
+          const fd = Math.min(n, 220);
+          for (let i = 0; i < fd; i++) bo[n - 1 - i] *= i / fd;
+        }
+      }
+      return bo;
+    }
+    const pick = k => (basic && BASIC_REF[k] && raw[k] ? pitchShift(raw[k], 1 / (L * BASIC_REF[k])) : raw[k]);
+    let on = join(sy.on.map(pick).filter(Boolean));
+    let co = join(sy.co.map(pick).filter(Boolean));
+    const budget = Math.round(total * 0.5);
+    if (on.length + co.length > budget){
+      const rate = Math.min(4, (on.length + co.length) / budget);
+      if (rate > 1.02){
+        if (on.length) on = stretch(on, rate);
+        if (co.length) co = stretch(co, rate);
+      }
+      const sum = on.length + co.length;
+      if (sum > budget){
+        const r = budget / sum;
+        on = clip(on, Math.floor(on.length * r));
+        co = clip(co, Math.floor(co.length * r));
+      }
+    }
+    const VT = total - on.length - co.length;
+    const vib = total > 0.6 * sr;
+    const vow = vowelPart(sy.nuc, VT, L * sr, prevL * sr, vib, sr, basic);
+    const out = new Float32Array(total);
+    out.set(on, 0);
+    out.set(vow, on.length);
+    out.set(co, Math.min(total - co.length, on.length + vow.length));
+    return out;
+  }
+
+  function singSong(base, sr, notes, tempo = 1, semis = 0, basic = false, byWord = false, leadNotes = null){
+    const all = toSyllables(base);
+    const groups = [];
+    let cur = [];
+    for (const e of all){
+      if (e.wb){
+        if (cur.length){ groups.push(cur); cur = []; }
+      } else if (byWord){
+        cur.push(e);
+      } else {
+        groups.push([e]);
+      }
+    }
+    if (cur.length) groups.push(cur);
+    if (!Array.isArray(notes)){
+      if (!groups.length || !leadNotes) return new Float32Array(0);
+      const N = leadNotes.filter(n => !n.silent).length;
+      const starts = [];
+      let t = 0, qi = 0;
+      for (let g = 0; g < groups.length; g++){
+        let nt = leadNotes[qi % leadNotes.length];
+        while (nt.silent){
+          t += Math.max(1, Math.round(nt.d / tempo * sr));
+          qi++;
+          nt = leadNotes[qi % leadNotes.length];
+        }
+        qi++;
+        starts.push(t);
+        t += Math.max(1, Math.round(nt.d / tempo * sr));
+      }
+      const evs = [];
+      let end = 0;
+      for (let pass = 0; pass * N < groups.length; pass++){
+        for (const nt of notes.notes){
+          const g = pass * N + nt.at;
+          if (g >= groups.length) continue;
+          const L = Math.min(L_MAX, Math.max(L_MIN, 1 / (nt.f * Math.pow(2, semis / 12))));
+          const D = Math.max(1, Math.round(nt.d / tempo * sr));
+          const grp = groups[g];
+          const cnt = grp.length;
+          const ch = join(grp.map((sy, k) => sing(sy, Math.max(1, Math.floor(D * (k + 1) / cnt) - Math.floor(D * k / cnt)), L, k ? L : 0, sr, basic)));
+          evs.push([starts[g], ch]);
+          end = Math.max(end, starts[g] + ch.length);
+        }
+      }
+      const mix = new Float32Array(end);
+      for (const [st, ch] of evs) for (let i = 0; i < ch.length; i++) mix[st + i] += ch[i];
+      let pk = 0;
+      for (let i = 0; i < mix.length; i++) pk = Math.max(pk, Math.abs(mix[i]));
+      if (pk > 0.98) for (let i = 0; i < mix.length; i++) mix[i] *= 0.98 / pk;
+      return mix;
+    }
+    if (!groups.length || !notes.some(n => !n.silent)) return new Float32Array(0);
+    const chunks = [];
+    let prevL = 0, ni = 0;
+    groups.forEach(grp => {
+      let note = notes[ni % notes.length];
+      while (note.silent){
+        chunks.push(new Float32Array(Math.max(1, Math.round(note.d / tempo * sr))));
+        prevL = 0;
+        ni++;
+        note = notes[ni % notes.length];
+      }
+      ni++;
+      const L = Math.min(L_MAX, Math.max(L_MIN, 1 / (note.f * Math.pow(2, semis / 12))));
+      const D = Math.max(1, Math.round(note.d / tempo * sr));
+      const cnt = grp.length;
+      grp.forEach((sy, k) => {
+        const len = Math.max(1, Math.floor(D * (k + 1) / cnt) - Math.floor(D * k / cnt));
+        chunks.push(sing(sy, len, L, prevL, sr, basic));
+        prevL = L;
+      });
+    });
+    const out = join(chunks);
+    let peak = 0;
+    for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+    if (peak > 0.98) for (let i = 0; i < out.length; i++) out[i] *= 0.98 / peak;
+    return out;
+  }
+
+  function singChorus(base, sr, parts, tempo, semis, basic, byWord){
+    const outs = parts.map(nt => singSong(base, sr, nt, tempo, semis, basic, byWord, parts[0]));
+    const n = Math.max(...outs.map(o => o.length));
+    const out = new Float32Array(n);
+    const g = 1 / Math.sqrt(outs.length);
+    outs.forEach(o => { for (let i = 0; i < o.length; i++) out[i] += o[i] * g; });
+    let peak = 0;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
+    if (peak > 0.98) for (let i = 0; i < n; i++) out[i] *= 0.98 / peak;
+    return out;
+  }
+
+  function stretch(data, rate){
+    const N = 2048, ov = rate > 2 ? 4 : 2, Hs = N / ov, tol = 512, Ha = Hs * rate;
+    const outLen = Math.floor(data.length / rate);
+    const out = new Float32Array(outLen + 2 * N);
+    const acc = new Float32Array(outLen + 2 * N);
+    const win = new Float32Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    const at = x => (x >= 0 && x < data.length ? data[x] : 0);
+    const frames = Math.ceil(outLen / Hs) + 1;
+    let prev = 0;
+    for (let k = 0; k < frames; k++){
+      let best = Math.round(k * Ha);
+      if (best >= data.length) break;
+      if (k > 0){
+        const ref = prev + Hs;
+        if (ref >= data.length) break;
+        const center = best;
+        let bestScore = -Infinity;
+        for (let c = Math.max(0, center - tol); c <= center + tol; c += 2){
+          let s = 0, e = 1e-9;
+          for (let i = 0; i < N; i += 4){
+            const x = at(c + i);
+            s += at(ref + i) * x;
+            e += x * x;
+          }
+          const score = s / Math.sqrt(e);
+          if (score > bestScore){
+            bestScore = score;
+            best = c;
+          }
+        }
+      }
+      const base = k * Hs;
+      for (let i = 0; i < N; i++){
+        const w = k === 0 && i < Hs ? 1 : win[i];
+        out[base + i] += at(best + i) * w;
+        acc[base + i] += w;
+      }
+      prev = best;
+    }
+    for (let i = 0; i < outLen; i++) if (acc[i] > 1e-3) out[i] /= acc[i];
+    return out.subarray(0, outLen);
+  }
+
+  function encodeWav(samples, sr){
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0,'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); w(8,'WAVE'); w(12,'fmt ');
+    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+    v.setUint32(24,sr,true); v.setUint32(28,sr * 2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+    w(36,'data'); v.setUint32(40, samples.length * 2, true);
+    let o = 44;
+    for (let i = 0; i < samples.length; i++, o += 2){
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return new Blob([buf], {type:'audio/wav'});
+  }
+
+  // 외부 호출용 음성 합성 (안내방송, 채팅 읽기)
+  const RICA_SPEED_PCT = { vslow: 0, slow: 25, normal: 50, fast: 75, vfast: 100 };
+
+  function ricaSettle(o){
+    let ver = parseFloat(o.model);
+    if (!ver || o.model === 'music' || o.model === 'device') ver = 2.1;
+    const tone = ['normal', 'natural', 'whisper'].includes(o.tone) ? o.tone : 'normal';
+    const spd = RICA_SPEED_PCT[o.speed] !== undefined ? o.speed : 'normal';
+    const p = Number(o.pitch);
+    SHIM.model.value = String(ver);
+    SHIM.voice.value = tone;
+    SHIM.speed.value = spd;
+    SHIM.speedPct.value = String(RICA_SPEED_PCT[spd]);
+    SHIM.pitch.value = String(Number.isNaN(p) ? 30 : Math.min(100, Math.max(0, p)));
+    SHIM.prof.checked = ver >= 1.7;
+    SHIM.gather.checked = false;
+    SHIM.punct.checked = false;
+    return ver;
+  }
+
+  async function ricaSynth(text, o){
+    const t = String(text || '').trim();
+    if (!t) return null;
+    const ver = ricaSettle(o);
+    const voice = ver >= 1.8 ? SHIM.voice.value : 'normal';
+    const natural = voice === 'natural';
+    const bleep = ver >= 1.4 && SHIM.prof.checked;
+    const gather = ver >= 1.6 && SHIM.gather.checked;
+    const base = buildQueue(t, ver, SHIM.punct.checked, bleep, gather);
+    const mode = ver >= 1.3 ? SHIM.speed.value : 'normal';
+    let cRep = 1, vRep = 1, rate = 1;
+    if (ver >= 1.8){
+      const pct = Math.min(100, Math.max(0, parseInt(SHIM.speedPct.value, 10) || 0));
+      if (pct < 50){
+        const step = 50 - pct;
+        cRep = 1 + Math.ceil(step / 2);
+        vRep = 1 + Math.floor(step / 2);
+      } else if (pct > 50){
+        rate = 1 + (pct - 50) * 3 / 50;
+      }
+    }
+    const q = ver >= 1.8 ? repeatPieces(base, cRep, vRep, natural) : applySpeed(base, mode, natural);
+    if (!q.some(i => typeof i === 'string' || (i && i.v))) return null;
+
+    await loading;
+    if (failed) return null;
+    await beepLoading;
+    if (q.includes('BEEP') && !raw.BEEP) return null;
+    if (ver >= 2.1 && !(await ensureTense())) return null;
+    if (voice !== 'normal' && voice !== 'geun'){
+      if (!(await ensureSpecial())) return null;
+    }
+
+    const sr = ctx.sampleRate;
+    const pn = parseInt(SHIM.pitch.value, 10);
+    const level = Math.min(1, Math.max(0, (Number.isNaN(pn) ? 30 : pn) / 100));
+    const semis = ver >= 1.8 && (voice === 'normal' || voice === 'geun')
+      ? ((Number.isNaN(pn) ? 50 : pn) - 50) / 100 * 12 * Math.log2(L_MAX / L_MIN) : 0;
+    const keep = rate > 1.001 ? 1 / rate : 1;
+    if (natural && ver >= 2.1) await ensureBreath();
+    let samples = natural
+      ? (ver >= 2.1 ? mergeHuman(q, sr, level, keep, true, true) : mergeNatural(q, sr, level, keep, false))
+      : merge(q, sr, voice === 'whisper', keep, semis, false, ver >= 2.1);
+    if (ver < 1.8){
+      if (mode === 'fast') samples = stretch(samples, 1.5);
+      if (mode === 'vfast') samples = stretch(samples, 2);
+    }
+    return samples;
+  }
+
+  function ricaPlay(samples){
+    return new Promise(resolve => {
+      const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      buf.getChannelData(0).set(samples);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.onended = resolve;
+      const go = () => src.start();
+      if (ctx.state === 'suspended') ctx.resume().then(go, go);
+      else go();
+    });
+  }
+
+  let ricaChain = Promise.resolve();
+  window.ricaSpeak = function (text, opts, done){
+    const fin = typeof done === 'function' ? done : () => {};
+    ricaChain = ricaChain.then(async () => {
+      try {
+        const s = await ricaSynth(text, opts || {});
+        if (s && s.length && ctx) await ricaPlay(s);
+      } catch (e) {}
+    }).then(() => fin());
+  };
+})();
+</script>
 </body></html>
