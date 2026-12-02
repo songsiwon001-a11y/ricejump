@@ -1244,9 +1244,8 @@
             saw:    { file: 'sawtooth_wave.wav',  base: 50 },
             srjs:   { file: 'srjs_synth.wav',     base: 20 },
             short:  { file: 'short_noise.wav',    base: 1 / 0.3 },
-            // 드럼 소리
             bd:     { file: 'bass_drum.wav',      base: 1 },
-            cl:     { file: 'clap.wav',           base: 1 },
+            cl:     { file: 'clap.mp3',           base: 1 },
             hh:     { file: 'hihet.wav',          base: 1 }
         };
         const SF_FILES_RETRO = {
@@ -1330,7 +1329,6 @@
                     if (q.shouldPlay() && when - lane.last >= 0.012) {
                         lane.last = when;
                         if (lane.drum) {
-                            // 드럼 순서표를 따라 한 번씩 소리를 바꾼다
                             const n = lane.hit;
                             lane.hit++;
                             if (lane.keys) sfDrumKey(when, lane.keys[n % lane.keys.length]);
@@ -1420,7 +1418,6 @@
             sfPlayKey(boomKey, SF_FILES[boomKey].base, [[SF_FILES[boomKey].base, 0]], t, 0.9, 0.5);
         }
 
-        // 화이트노이즈 드럼 (레트로 엔진 전용)
         function sfDrum(t, rate) {
             if (t === undefined) {
                 if (soundEngine !== 'retro') return sfDrumKey(audioCtx.currentTime + 0.005, 'bd', 0.25, null);
@@ -1430,14 +1427,12 @@
             return sfPlayKey('noise', SF_FILES.noise.base, [[SF_FILES.noise.base * (rate || 1), 0]], t, 0.06, 1, sfSeqSources);
         }
 
-        // 자체 개발 엔진 드럼 소리별 길이
         const SF_DRUM_LEN = { bd: 0.2, cl: 0.1, hh: 0.05 };
         function sfDrumKey(t, key, len, group) {
             if (!SF_FILES[key]) return null;
             return sfPlayKey(key, SF_FILES[key].base, [[SF_FILES[key].base, 0]], t, len || SF_DRUM_LEN[key], 1, group === undefined ? sfSeqSources : group);
         }
 
-        // 자체 개발 엔진은 화이트노이즈 대신 드럼 소리를 쓴다
         function sfPercKey(kind) {
             if (soundEngine === 'retro') return 'noise';
             return kind === 'hit' ? 'hh' : 'bd';
@@ -2037,7 +2032,6 @@
             {
                 drum: 0.15,
                 drumRates: [4, 16, 8, 2],
-                // 메인 드럼 순서: 베이스-박수-하이햇-박수 반복
                 drumSeq: ['bd', 'cl', 'hh', 'cl'],
                 tracks: [
                     { type: 'sine',     vol: -22, notes: S('e5:0.3 g5:0.15 c5:0.3 g5:0.3 a5:0.6 g5:0.6') },
@@ -2048,7 +2042,6 @@
             {
                 drum: 0.15,
                 drumRates: [16],
-                // 지하 드럼 순서
                 drumSeq: ['bd', 'cl', 'cl', 'hh', 'bd', 'cl', 'hh', 'cl'],
                 tracks: [
                     { type: 'square',   vol: -30, notes: S('c4:0.15 ' + R('-:0.15', 13) + ' a#3:0.15 -:0.15') },
@@ -2059,7 +2052,6 @@
                 drum: 1,
                 drumOffset: 0.5,
                 drumRates: [1],
-                // 물 드럼: 네 박 중 세 번째마다 하이햇
                 drumSeq: ['hh'],
                 tracks: [
                     { type: 'sine',     vol: -22, notes: S('c6:0.25 c6:0.25 c6:0.25 b5:0.25 a5:0.25 a5:0.25 a5:0.25 c6:0.25 d6:0.25 d6:0.25 d6:0.25 d6:0.25 b5:0.25 b5:0.25 b5:0.25 b5:0.25') },
@@ -2076,7 +2068,6 @@
             {
                 drum: 0.1,
                 drumRates: [1],
-                // 하늘 드럼 순서 (0.1초마다 하나씩)
                 drumSeq: ['bd', 'hh', 'cl', 'hh', 'bd', 'hh', 'cl', 'hh', 'bd', 'cl', 'cl', 'bd', 'bd', 'hh', 'cl', 'bd'],
                 tracks: [
                     { type: 'short', vol: -6, notes: SHORT_A },
@@ -2093,7 +2084,6 @@
         };
 
         const BOSS_BGM = {
-            // 보스 드럼 순서 (0.07초마다 하나씩)
             drum: 0.07,
             drumRates: [1],
             drumSeq: ['cl', 'cl', 'cl', 'cl', 'bd', 'hh', 'cl', 'hh'],
@@ -6867,7 +6857,6 @@
             });
         }
 
-        // 사운드 엔진 테스트 목록 (레트로 엔진 기준)
         const ET_SOUNDS = [
             { label: '펄스 25%', file: 'pulse25.wav', base: 2.5, kind: 'note',
               notes: 'a4:0.1 e4:0.1 g4:0.1 a4:0.1 c5:0.05 d5:0.05 c5:0.05 b4:0.05 g4:0.05 e4:0.05 d4:0.05' },
@@ -6881,11 +6870,10 @@
               steps: [[1, 0.1], [2, 0.1], [32, 0.1], [16, 0.1], [2, 0.05], [8, 0.05], [4, 0.05], [2, 0.05], [32, 0.05], [1, 0.05], [2, 0.05], [8, 0.05], [4, 0.1]] }
         ];
 
-        // 드럼은 아래 간격 순서대로 울린다
         const ET_DRUM_GAPS = [0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 0.1];
         const ET_DRUMS = [
             { label: '베이스 드럼', file: 'bass_drum.wav', len: 0.2 },
-            { label: '박수', file: 'clap.wav', len: 0.1 },
+            { label: '박수', file: 'clap.mp3', len: 0.1 },
             { label: '하이헷', file: 'hihet.wav', len: 0.05 }
         ];
 
@@ -6907,7 +6895,6 @@
             etSources = [];
         }
 
-        // 준비된 음 목록을 한 번에 들려준다 (반환값: 전체 길이, 초)
         function etPlay(file, events) {
             etStop();
             etLoad(file).then(buf => {
@@ -6974,7 +6961,6 @@
             });
         }
 
-        // 뮤직메이커
         const MM_TIMBRES = [
             { label: '비브라폰', file: 'pulse25.wav', base: 2.5, prog: 11 },
             { label: '피아노', file: 'piano.wav', base: 130.81, prog: 0 },
