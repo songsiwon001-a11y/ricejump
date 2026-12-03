@@ -1362,17 +1362,23 @@
             const q = sfSeq;
             if (!q || !audioCtx) return;
             const nowR = audioCtx.currentTime;
-            const f = Math.max(1, Math.min(TONE_MAX_SPEED, q.getSpeed ? q.getSpeed() : 1));
+            let f = Number(q.getSpeed ? q.getSpeed() : 1);
+            if (!Number.isFinite(f)) f = 1;
+            f = Math.max(1, Math.min(TONE_MAX_SPEED, f));
+            if (!Number.isFinite(q.songPos)) q.songPos = 0;
+            if (!Number.isFinite(q.lastReal)) q.lastReal = nowR;
             q.songPos += (nowR - q.lastReal) * q.lastF;
             q.lastReal = nowR;
             q.lastF = f;
             const limit = q.songPos + 0.12 * f;
+            if (!(q.loopSec > 0) || !Number.isFinite(limit)) return;
             q.lanes.forEach(lane => {
                 if (!lane.ev.length) return;
-                while (true) {
+                let guard = 0;
+                while (guard++ < 4096) {
                     const ev = lane.ev[lane.ptr];
                     const abs = lane.rep * q.loopSec + ev.t;
-                    if (abs >= limit) break;
+                    if (!Number.isFinite(abs) || abs >= limit) break;
                     const when = nowR + Math.max(0, (abs - q.songPos) / f);
                     if (q.shouldPlay() && when - lane.last >= 0.012) {
                         lane.last = when;
@@ -2417,14 +2423,17 @@
             deductLife(amount, resetToStart = false, ignoreWaterGun = false, cause = 'normal') {
                 playSynthSound('hit');
 
-                const lethal = !gameState.isDemo && gameState.lives - amount <= 0;
-                if (lethal) {
-                    if (!playDeathSound(cause)) {
-                        deathAudio.currentTime = 0;
-                        if (soundEnabled) deathAudio.play().catch(e => {});
+                if (!gameState.isDemo) {
+                    const deathKind = cause === 'centipede' ? 'bug' : cause;
+                    const lethal = gameState.lives - amount <= 0;
+                    if (lethal) {
+                        if (!playDeathSound(deathKind)) {
+                            deathAudio.currentTime = 0;
+                            if (soundEnabled) deathAudio.play().catch(e => {});
+                        }
+                    } else {
+                        playDeathSound(deathKind);
                     }
-                } else {
-                    playHitFile(1);
                 }
 
                 if (navigator.vibrate) {
@@ -3359,7 +3368,7 @@
                             updateScoreDisplay();
                         } else if (player.invincibleCooldown === 0 && !monsterSafe()) {
                             player.deductLife(e.type === 'mosquito' ? 2 : 1, false, false,
-                                (e.type === 'mosquito' || e.type === 'centipede') ? 'bug' : (e.type === 'projectile' ? 'boss' : 'normal'));
+                                e.type === 'centipede' ? 'centipede' : (e.type === 'mosquito' ? 'bug' : (e.type === 'projectile' ? 'boss' : 'normal')));
                         }
                     }
                 }
@@ -4087,8 +4096,12 @@
 
         let animationFrameId = null;
         function loop() {
-            update();
-            draw();
+            try {
+                update();
+                draw();
+            } catch (e) {
+                console.error(e);
+            }
             animationFrameId = requestAnimationFrame(loop);
         }
 
@@ -8057,6 +8070,8 @@
         stEngine.addEventListener('change', () => {
             soundEngine = stEngine.value;
             try { localStorage.setItem(ENGINE_KEY, soundEngine); } catch (e) {}
+            stopSfSequence();
+            stopToneSequence();
             applyEngineFiles();
             if (usesSamples()) loadSfSamples();
         });
