@@ -2635,20 +2635,19 @@
         let centipedeBuzzCooldown = 0;
         function playCentipedeBuzz() {
             if (!audioCtx || !masterGain || !soundEnabled) return;
-            const now = audioCtx.currentTime;
+            const t0 = audioCtx.currentTime;
             const osc = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
+            const gain = audioCtx.createGain();
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(230, now);
-            osc.frequency.linearRampToValueAtTime(250, now + 0.45);
-            osc.frequency.linearRampToValueAtTime(230, now + 0.9);
-            g.gain.setValueAtTime(0.0001, now);
-            g.gain.linearRampToValueAtTime(0.04, now + 0.05);
-            g.gain.linearRampToValueAtTime(0.0001, now + 0.9);
-            osc.connect(g);
-            g.connect(masterGain);
-            osc.start(now);
-            osc.stop(now + 0.95);
+            for (let i = 0; i < 18; i++) {
+                osc.frequency.setValueAtTime(230 + Math.random() * 20, t0 + i * 0.05);
+                gain.gain.setValueAtTime(0.02 + Math.random() * 0.03, t0 + i * 0.05);
+            }
+            gain.gain.setValueAtTime(0, t0 + 0.9);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start(t0);
+            osc.stop(t0 + 0.92);
         }
 
         function makeCentipede(x, y, minX, maxX) {
