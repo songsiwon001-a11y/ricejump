@@ -2425,14 +2425,9 @@
 
                 if (!gameState.isDemo) {
                     const deathKind = cause === 'centipede' ? 'bug' : cause;
-                    const lethal = gameState.lives - amount <= 0;
-                    if (lethal) {
-                        if (!playDeathSound(deathKind)) {
-                            deathAudio.currentTime = 0;
-                            if (soundEnabled) deathAudio.play().catch(e => {});
-                        }
-                    } else {
-                        playDeathSound(deathKind);
+                    if (!playDeathSound(deathKind)) {
+                        deathAudio.currentTime = 0;
+                        if (soundEnabled) deathAudio.play().catch(e => {});
                     }
                 }
 
@@ -2625,6 +2620,17 @@
             } catch (e) {}
         }
         window.playNice = playNice;
+
+        function centipedeContact() {
+            player.centiHits = (player.centiHits || 0) + 1;
+            player.invincibleCooldown = 60;
+            if (player.centiHits >= 3) {
+                player.centiHits = 0;
+                player.deductLife(1, false, false, 'centipede');
+            } else {
+                playHitFile(1);
+            }
+        }
 
         let centipedeBuzzCooldown = 0;
         function playCentipedeBuzz() {
@@ -3367,8 +3373,12 @@
                             gameState.score += 200;
                             updateScoreDisplay();
                         } else if (player.invincibleCooldown === 0 && !monsterSafe()) {
-                            player.deductLife(e.type === 'mosquito' ? 2 : 1, false, false,
-                                e.type === 'centipede' ? 'centipede' : (e.type === 'mosquito' ? 'bug' : (e.type === 'projectile' ? 'boss' : 'normal')));
+                            if (e.type === 'centipede') {
+                                centipedeContact();
+                            } else {
+                                player.deductLife(e.type === 'mosquito' ? 2 : 1, false, false,
+                                    e.type === 'mosquito' ? 'bug' : (e.type === 'projectile' ? 'boss' : 'normal'));
+                            }
                         }
                     }
                 }
@@ -6455,6 +6465,7 @@
             player.vy = 0;
             player.isGrounded = false;
             player.invincibleCooldown = 0;
+            player.centiHits = 0;
 
             document.getElementById('start-screen').classList.add('hidden');
             document.getElementById('gameover-screen').classList.add('hidden');
@@ -6856,7 +6867,7 @@
         RP_BGM_LIST.push({ label: '엔딩', name: 'ending', data: () => BGM_ENDING });
         RP_BGM_LIST.push({ label: '타이틀', name: 'title', title: true });
         RP_BGM_LIST.push({ label: '크레딧', name: 'credits', file: 'cradits_bgm.mp3' });
-        RP_BGM_LIST.push({ label: '클리어', name: 'clear', data: () => ({ drum: 0, tracks: stageClearTracks() }) });
+        RP_BGM_LIST.push({ label: '클리어', name: 'clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }) });
         RP_BGM_LIST.push({ label: '기타', name: 'guitar', file: 'rice_guitar.mp3' });
         RP_BGM_LIST.push({ label: '피아노', name: 'piano', data: () => ({ drum: 0, tracks: [
             { type: 'piano', vol: -10, notes: PIANO_1 },
@@ -7783,7 +7794,8 @@
             const ops = [];
             tracks.forEach((tr, idx) => {
                 const ch = idx % 9;
-                ops.push({ t: 0, o: 0, b: [0xC0 | ch, DL_PROGRAM[tr.type] || 0] });
+                const prog = entry.midiProgram !== undefined ? entry.midiProgram : (DL_PROGRAM[tr.type] || 0);
+                ops.push({ t: 0, o: 0, b: [0xC0 | ch, prog] });
                 let pos = 0;
                 tr.notes.forEach(n => {
                     if (n.note) {
