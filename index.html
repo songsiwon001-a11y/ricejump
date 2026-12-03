@@ -630,6 +630,10 @@
                 <span class="text-cyan-400">SCORE:</span>
                 <span id="score-display" class="text-white">0000</span>
             </div>
+            <div class="bg-gray-900 px-3 py-1.5 rounded-lg border-2 border-gray-700">
+                <span class="text-yellow-300">HIGHSCORE:</span>
+                <span id="highscore-display" class="text-white">0000</span>
+            </div>
         </div>
     </div>
 
@@ -711,7 +715,7 @@
         </div>
 
         <div id="gameover-screen" class="absolute inset-0 bg-black/95 hidden flex flex-col items-center justify-center text-center p-6 z-20">
-            <h2 id="gameover-title" class="text-4xl md:text-5xl text-red-600 mb-4 retro-text animate-pulse">RETRY</h2>
+            <h2 id="gameover-title" class="text-4xl md:text-5xl text-red-600 mb-4 retro-text animate-pulse">game over!</h2>
             <p id="gameover-desc" class="text-xs text-gray-400 mb-8 leading-relaxed">
                 모든 생명력을 소모했습니다.<br>
                 이전 단계로 돌아가 다시 도전합니다.
@@ -1419,14 +1423,30 @@
             sfTick();
         }
 
+        function titleSampleKeys() {
+            return soundEngine === 'retro'
+                ? { melody: 'srjs', bass: 'saw', sine: 'bell', square: 'square' }
+                : { melody: 'piano', bass: 'saw', sine: 'bell', square: 'square' };
+        }
+
+        function sfTitleNotes(t, step) {
+            const K = titleSampleKeys();
+            const note = (key, freq, dur, vol) => {
+                const b = SF_FILES[key];
+                if (b) sfPlayKey(key, b.base, [[freq, 0]], t, dur, vol, sfSeqSources);
+            };
+            note(K.melody, DL_TITLE.melody[step % 16], 0.2, 0.04);
+            note(K.bass, DL_TITLE.bass[Math.floor(step / 2) % 8], 0.4, 0.015);
+            note(K.sine, DL_TITLE.sine[step % 16], 0.2, 0.03);
+            note(K.square, DL_TITLE.square[step % 16], 0.2, 0.012);
+            if (step % 4 === 2) {
+                const hk = sfPercKey('hit');
+                if (SF_FILES[hk]) sfPlayKey(hk, SF_FILES[hk].base, [[SF_FILES[hk].base, 0]], t, 0.08, 0.012, sfSeqSources);
+            }
+        }
+
         function sfTitleStep(step, melody, bass, sine, square) {
-            const t = audioCtx.currentTime + 0.01;
-            sfMusicNote('triangle', melody[step % melody.length], t, 0.2, 0.04);
-            sfMusicNote('sawtooth', bass[Math.floor(step / 2) % bass.length], t, 0.4, 0.015);
-            sfMusicNote('sine', sine[step % sine.length], t, 0.2, 0.03);
-            sfMusicNote('square', square[step % square.length], t, 0.2, 0.012);
-            const hitKey = sfPercKey('hit');
-            if (step % 4 === 2) sfPlayKey(hitKey, SF_FILES[hitKey].base, [[SF_FILES[hitKey].base, 0]], t, 0.08, 0.012);
+            sfTitleNotes(audioCtx.currentTime + 0.01, step);
         }
 
         function shortNote(freq, t, dur, vol, group) {
@@ -1542,15 +1562,11 @@
                 .then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
                 .then(b => audioCtx.decodeAudioData(b))
                 .then(buf => { sfBuffers[k] = buf; });
-            const optional = ['noise', 'short', 'bd', 'cl', 'hh'];
-            const required = Object.keys(SF_FILES).filter(k => optional.indexOf(k) < 0);
-            optional.forEach(k => { if (SF_FILES[k]) loadOne(k).catch(() => {}); });
-            Promise.all(required.map(loadOne)).then(() => {
-                sfReady = true;
-                sfLoading = false;
-            }).catch(() => {
-                sfLoading = false;
-            });
+            Promise.all(Object.keys(SF_FILES).map(k => loadOne(k).then(() => true).catch(() => false)))
+                .then(results => {
+                    sfReady = results.some(Boolean);
+                    sfLoading = false;
+                });
         }
 
         function sfPlayKey(key, base, points, t, dur, vol, group) {
@@ -2368,7 +2384,7 @@
                     if (zezeiyaActive && !zezeiyaConverted) convertOneEnemy();
                     zezeiyaActive = false;
                     pianoActive = false;
-                    this.deductLife(1, true, true); 
+                    this.deductLife(1, true, true, 'cliff');
                 }
 
                 if (this.invincibleCooldown > 0) this.invincibleCooldown--;
@@ -2398,11 +2414,18 @@
                 });
             },
 
-            deductLife(amount, resetToStart = false, ignoreWaterGun = false) {
+            deductLife(amount, resetToStart = false, ignoreWaterGun = false, cause = 'normal') {
                 playSynthSound('hit');
-                
-                deathAudio.currentTime = 0;
-                if (soundEnabled) deathAudio.play().catch(e => {});
+
+                const lethal = !gameState.isDemo && gameState.lives - amount <= 0;
+                if (lethal) {
+                    if (!playDeathSound(cause)) {
+                        deathAudio.currentTime = 0;
+                        if (soundEnabled) deathAudio.play().catch(e => {});
+                    }
+                } else {
+                    playHitFile(1);
+                }
 
                 if (navigator.vibrate) {
                     vib(VIB_HIT);
@@ -2549,6 +2572,79 @@
             spawnExplosion(brick.x + brick.width / 2, brick.y, '#fbbf24', 10);
         }
 
+        function playHitFile(rate) {
+            if (!soundEnabled) return;
+            try {
+                const a = new Audio('맞는 소리.mp3');
+                a.playbackRate = rate;
+                a.preservesPitch = false;
+                a.mozPreservesPitch = false;
+                a.webkitPreservesPitch = false;
+                a.play().catch(() => {});
+            } catch (e) {}
+        }
+
+        // 적 종류별 죽는 소리 (일반 몬스터는 기존 죽는 소리)
+        const DEATH_SOUNDS = {
+            cliff: 'noooooooooooo.mp3',
+            bug: '뜨어어어어어어어어어억.mp3',
+            boss: '안되.mp3'
+        };
+        function playDeathSound(kind) {
+            if (!soundEnabled) return false;
+            let file = null;
+            if (kind === 'random') {
+                const keys = Object.keys(DEATH_SOUNDS);
+                file = DEATH_SOUNDS[keys[Math.floor(Math.random() * keys.length)]];
+            } else {
+                file = DEATH_SOUNDS[kind] || null;
+            }
+            if (!file) return false;
+            try {
+                const a = new Audio(file);
+                a.play().catch(() => {});
+            } catch (e) {}
+            return true;
+        }
+        window.playDeathSound = playDeathSound;
+
+        function playNice() {
+            if (!soundEnabled) return;
+            try {
+                const a = new Audio('nice!!!.mp3');
+                a.play().catch(() => {});
+            } catch (e) {}
+        }
+        window.playNice = playNice;
+
+        let centipedeBuzzCooldown = 0;
+        function playCentipedeBuzz() {
+            if (!audioCtx || !masterGain || !soundEnabled) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(230, now);
+            osc.frequency.linearRampToValueAtTime(250, now + 0.45);
+            osc.frequency.linearRampToValueAtTime(230, now + 0.9);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.04, now + 0.05);
+            g.gain.linearRampToValueAtTime(0.0001, now + 0.9);
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.95);
+        }
+
+        function makeCentipede(x, y, minX, maxX) {
+            return {
+                x: x, y: y, width: 150, height: 120,
+                minX: minX, maxX: maxX,
+                speed: (1.2 + Math.random()) * gameState.difficulty,
+                hp: 3, type: 'centipede'
+            };
+        }
+
         function makeMosquito(x, y) {
             return {
                 x: x, y: y, width: 100, height: 90,
@@ -2609,8 +2705,8 @@
                     height: 120,
                     vx: 4 * gameState.difficulty,
                     vy: 0,
-                    hp: 4 + Math.floor(gameState.stage / 5) * 2,
-                    maxHp: 4 + Math.floor(gameState.stage / 5) * 2,
+                    hp: 5,
+                    maxHp: 5,
                     damageFlash: 0,
                     shootTimer: 0
                 };
@@ -2683,6 +2779,10 @@
 
                     if (Math.random() < Math.min(0.14, 0.03 + gameState.stage * 0.003)) {
                         enemies.push(makeMosquito(platformMidX - 50, Math.max(40, y - 300)));
+                    }
+
+                    if (width > 320 && Math.random() < 0.5) {
+                        enemies.push(makeCentipede(platformMidX - 75, y - 120, currentX + gap + 10, currentX + gap + width - 160));
                     }
 
                     if (Math.random() < 0.7) {
@@ -3082,7 +3182,8 @@
                     const e = enemies[j];
                     if (checkCollision(b, e)) {
                         spawnExplosion(e.x + e.width / 2, e.y + e.height / 2, '#22d3ee', 12);
-                        if (e.type === 'mosquito' && --e.hp > 0) {
+                        if ((e.type === 'mosquito' || e.type === 'centipede') && --e.hp > 0) {
+                            if (e.type === 'centipede') playHitFile(1.5);
                             gameState.score += 20;
                         } else {
                             enemies.splice(j, 1);
@@ -3103,11 +3204,20 @@
                     destroyed = true;
                     if (boss.hp <= 0) {
                         triggerBossDefeat();
+                    } else {
+                        playHitFile(0.5);
                     }
                 }
 
                 if (destroyed) {
                     bullets.splice(i, 1);
+                }
+            }
+
+            if (enemies.some(e => e.type === 'centipede')) {
+                if (--centipedeBuzzCooldown <= 0) {
+                    playCentipedeBuzz();
+                    centipedeBuzzCooldown = 54;
                 }
             }
 
@@ -3145,7 +3255,7 @@
                     const isFallingOnTop = (player.vy > 0 && player.y + player.height <= boss.y + 40);
                     if (isFallingOnTop) {
                         player.vy = -14;
-                        boss.hp -= 3;
+                        boss.hp -= 1;
                         boss.damageFlash = 25;
                         playSynthSound('item_get');
                         spawnExplosion(player.x + player.width / 2, boss.y, '#f59e0b', 20);
@@ -3153,9 +3263,11 @@
 
                         if (boss.hp <= 0) {
                             triggerBossDefeat();
+                        } else {
+                            playHitFile(0.5);
                         }
                     } else if (player.invincibleCooldown === 0 && !gameState.isGolden && !monsterSafe()) {
-                        player.deductLife(2, false, false);
+                        player.deductLife(2, false, false, 'boss');
                     }
                 }
             }
@@ -3211,6 +3323,10 @@
                     e.x = Math.max(0, Math.min(gameState.levelWidth - e.width, e.x));
                     e.y = Math.max(0, Math.min(canvas.height - e.height - 20, e.y));
                 }
+                else if (e.type === 'centipede') {
+                    e.x += e.speed;
+                    if (e.x > e.maxX || e.x < e.minX) e.speed = -e.speed;
+                }
 
                 if (checkCollision(player, e)) {
                     if (e.type === 'normal') {
@@ -3227,7 +3343,7 @@
                             if (gameState.isGolden) {
                                                                 spawnExplosion(e.x, e.y, '#fbbf24', 12);
                                 enemies.splice(i, 1);
-                                playDieAudio(monsterDieAudio);
+                                playDieAudio(monsterDieAudio); playNice();
                                 gameState.score += 200;
                                 updateScoreDisplay();
                             } else if (player.invincibleCooldown === 0 && !monsterSafe()) {
@@ -3238,11 +3354,12 @@
                         if (gameState.isGolden) {
                                                         spawnExplosion(e.x, e.y, '#fbbf24', 12);
                             enemies.splice(i, 1);
-                            playDieAudio(monsterDieAudio);
+                            playDieAudio(monsterDieAudio); playNice();
                             gameState.score += 200;
                             updateScoreDisplay();
                         } else if (player.invincibleCooldown === 0 && !monsterSafe()) {
-                            player.deductLife(e.type === 'mosquito' ? 2 : 1, false, false);
+                            player.deductLife(e.type === 'mosquito' ? 2 : 1, false, false,
+                                (e.type === 'mosquito' || e.type === 'centipede') ? 'bug' : (e.type === 'projectile' ? 'boss' : 'normal'));
                         }
                     }
                 }
@@ -3481,6 +3598,13 @@
                     ctx.beginPath();
                     ctx.arc(e.x - gameState.cameraX + 15, e.y + 15, 15, 0, Math.PI * 2);
                     ctx.fill();
+                }
+                else if (e.type === 'centipede') {
+                    ctx.translate(e.x - gameState.cameraX + e.width / 2, e.y + e.height / 2);
+                    ctx.font = '120px serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🐛', 0, 0);
                 }
                 else if (e.type === 'mosquito') {
                     ctx.translate(e.x - gameState.cameraX + e.width / 2, e.y + e.height / 2);
@@ -3771,8 +3895,34 @@
             flashSteps = null;
         }
 
+        const HS_PREFIX = 'riceJumpHighScore:';
+        function hsUser() {
+            try { return (localStorage.getItem('riceJumpNickname') || '').trim().slice(0, 12) || 'guest'; } catch (e) { return 'guest'; }
+        }
+        function hsKey() { return HS_PREFIX + hsUser(); }
+        function loadHighScore() {
+            try { return parseInt(localStorage.getItem(hsKey()), 10) || 0; } catch (e) { return 0; }
+        }
+        let highScore = loadHighScore();
+        function showHighScore() {
+            document.getElementById('highscore-display').innerText = String(highScore).padStart(4, '0');
+        }
+        function saveHighScoreIfNeeded() {
+            if (gameState.score > highScore) {
+                highScore = gameState.score;
+                try { localStorage.setItem(hsKey(), String(highScore)); } catch (e) {}
+                showHighScore();
+            }
+        }
+        window.refreshHighScore = function () {
+            highScore = loadHighScore();
+            showHighScore();
+        };
+        showHighScore();
+
         function updateScoreDisplay() {
             document.getElementById('score-display').innerText = String(gameState.score).padStart(4, '0');
+            saveHighScoreIfNeeded();
         }
 
         function updateBossHPBar() {
@@ -3951,8 +4101,8 @@
                 startBtn: "모험 시작!",
                 demoDesc: "15초간 대기하면 오토 데모가 시작됩니다.",
                 demoBanner: "★ 오토 데모 모드 - 조작시 시작 화면으로 ★",
-                gameoverTitle: "재도전",
-                gameoverDesc: "모든 생명력을 소모했습니다.<br>이전 단계로 돌아가 다시 도전합니다.",
+                gameoverTitle: "game over!",
+                gameoverDesc: "밥이 타버렸습니다...🍚🔥",
                 restartBtn: "다시 도전하기",
                 clearTitle: "STAGE CLEAR!!",
                 clearDesc: "보상으로 생명력이 회복되었습니다!",
@@ -6321,6 +6471,7 @@
         }
 
         function triggerGameOver() {
+            saveHighScoreIfNeeded();
             gameState.isActive = false;
             stopBGM();
             sixSevenAudio.pause();
@@ -6334,7 +6485,7 @@
             
             const t = TRANSLATIONS[currentLang];
             if (currentLang === 'ko') {
-                document.getElementById('gameover-desc').innerHTML = `모든 생명력을 소모했습니다.<br>이전 단계(STAGE ${gameState.stage})로 돌아가 다시 도전합니다.`;
+                document.getElementById('gameover-desc').innerHTML = '밥이 타버렸습니다...🍚🔥';
             } else if (currentLang === 'en') {
                 document.getElementById('gameover-desc').innerHTML = `All lives lost.<br>Retrying previous stage (STAGE ${gameState.stage}).`;
             } else if (currentLang === 'zh') {
@@ -6355,12 +6506,14 @@
                 document.getElementById('gameover-desc').innerHTML = `Alle Leben verbraucht.<br>Zurück zum vorherigen Level (LEVEL ${gameState.stage}) für einen neuen Versuch.`;
             }
             if (gameState.isCustom) {
-                document.getElementById('gameover-desc').innerHTML = '모든 생명력을 소모했습니다.<br>같은 맵에 다시 도전합니다.';
+                document.getElementById('gameover-desc').innerHTML = '밥이 타버렸습니다...🍚🔥';
             }
             document.getElementById('gameover-screen').classList.remove('hidden');
         }
 
         function triggerStageClear() {
+            saveHighScoreIfNeeded();
+            playNice();
             gameState.isActive = false;
             stopBGM();
             sixSevenAudio.pause();
@@ -6688,7 +6841,7 @@
         });
         RP_BGM_LIST.push({ heading: '엔딩 · 타이틀 · 크레딧' });
         RP_BGM_LIST.push({ label: '엔딩', name: 'ending', data: () => BGM_ENDING });
-        RP_BGM_LIST.push({ label: '타이틀', title: true });
+        RP_BGM_LIST.push({ label: '타이틀', name: 'title', title: true });
         RP_BGM_LIST.push({ label: '크레딧', name: 'credits', file: 'cradits_bgm.mp3' });
         RP_BGM_LIST.push({ label: '클리어', name: 'clear', data: () => ({ drum: 0, tracks: stageClearTracks() }) });
         RP_BGM_LIST.push({ label: '기타', name: 'guitar', file: 'rice_guitar.mp3' });
@@ -6710,6 +6863,13 @@
             { label: 'six seven', name: 'six_seven', file: 'six seven!.mp3', play: () => rpPlayAudio(new Audio('six seven!.mp3')) },
             { label: 'six seven 효과음', name: 'six_seven_sfx', play: () => playSynthSound('six_seven') },
             { label: '드럼', name: 'drum', len: DRUM_SEQ_LEN + 2, play: () => playDrumBeat() },
+            { label: '맞는 소리', name: 'hit', file: '맞는 소리.mp3', play: () => playHitFile(1) },
+            { label: '송충이 맞는 소리', name: 'centipede_hit', file: '맞는 소리.mp3', play: () => playHitFile(1.5) },
+            { label: '보스 맞는 소리', name: 'boss_hit', file: '맞는 소리.mp3', play: () => playHitFile(0.5) },
+            { label: 'nice!!!', name: 'nice!!!', file: 'nice!!!.mp3', play: () => playNice() },
+            { label: 'noooooooooooo', name: 'noooooooooooo', file: 'noooooooooooo.mp3', play: () => playDeathSound('cliff') },
+            { label: '뜨어어어어어어어어어억', name: '뜨어어어어어어어어어억', file: '뜨어어어어어어어어어억.mp3', play: () => playDeathSound('bug') },
+            { label: '안되', name: '안되', file: '안되.mp3', play: () => playDeathSound('boss') },
             { label: 'jump', name: 'jump', play: () => playSynthSound('jump') },
             { label: 'shoot', name: 'shoot', play: () => playSynthSound('shoot') },
             { label: '아이템 획득', name: 'item_get', play: () => playSynthSound('item_get') },
@@ -7522,6 +7682,46 @@
             return dlRender(seconds, () => dlScheduleBgm(data, f));
         }
 
+        const DL_TITLE = {
+            melody: [523.25, 587.33, 659.25, 698.46, 783.99, 698.46, 659.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 880.00, 783.99, 698.46],
+            bass: [261.63, 261.63, 329.63, 329.63, 349.23, 349.23, 392.00, 392.00],
+            sine: [392.00, 493.88, 523.25, 493.88, 523.25, 587.33, 523.25, 392.00, 349.23, 523.25, 349.23, 523.25, 783.99, 698.46, 587.33, 493.88],
+            square: [329.63, 349.23, 392.00, 440.00, 392.00, 349.23, 329.63, 293.66, 329.63, 349.23, 392.00, 349.23, 392.00, 349.23, 293.66, 196.00]
+        };
+        const DL_TITLE_STEP = 0.25;
+
+        function dlScheduleTitle() {
+            for (let step = 0; step < 16; step++) sfTitleNotes(step * DL_TITLE_STEP, step);
+        }
+
+        function dlTitleSamples() {
+            return dlRender(16 * DL_TITLE_STEP + 0.3, dlScheduleTitle);
+        }
+
+        function dlTitleMid() {
+            const ops = [];
+            const midi = f => Math.round(69 + 12 * Math.log2(f / 440));
+            for (let step = 0; step < 16; step++) {
+                const t = step * DL_TITLE_STEP;
+                const parts = [
+                    [0, 0, DL_TITLE.melody[step], 0.2],
+                    [1, 56, DL_TITLE.bass[Math.floor(step / 2) % 8], 0.4],
+                    [2, 11, DL_TITLE.sine[step], 0.2],
+                    [3, 80, DL_TITLE.square[step], 0.2]
+                ];
+                parts.forEach(([ch, prog, f, d]) => {
+                    if (step === 0) ops.push({ t: 0, o: 0, b: [0xC0 | ch, prog] });
+                    ops.push({ t: t, o: 1, b: [0x90 | ch, midi(f), 100] });
+                    ops.push({ t: t + d, o: 2, b: [0x80 | ch, midi(f), 0] });
+                });
+                if (step % 4 === 2) {
+                    ops.push({ t: t, o: 1, b: [0x99, 42, 100] });
+                    ops.push({ t: t + 0.03, o: 2, b: [0x89, 42, 0] });
+                }
+            }
+            return midiWrite(ops, 60 / DL_TITLE_STEP);
+        }
+
         function dlBgmWav(entry) {
             return dlBgmSamples(entry).then(s => mmEncodeWav(s, 44100));
         }
@@ -7617,7 +7817,12 @@
         }
 
         function bgmOptions(entry) {
-            if (entry.title || !entry.name) return null;
+            if (!entry.name) return null;
+            if (entry.title) return [
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlTitleSamples().then(s => mmEncodeWav(s, 44100)) },
+                { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlTitleMid()], { type: 'audio/midi' })) },
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: () => dlTitleSamples().then(s => dlEncodeMp3(s, 44100)) }
+            ];
             if (entry.file) return [
                 { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlUrlToWav(entry.file) },
                 { label: 'mp3로 저장', file: entry.name + '.mp3', make: dlRawFile(entry.file) }
@@ -9547,6 +9752,7 @@
         if (p.hp <= 0) {
             p.hp = 0;
             clearPw(p);
+            if (p === players[myPid] && window.playDeathSound) window.playDeathSound('random');
         }
     }
 
@@ -9845,7 +10051,7 @@
         stopBGM();
         bgmWorld = -1;
         var text;
-        if (winner === myPid) text = tx('🏆 승리! 끝까지 살아남았어요!');
+        if (winner === myPid) { text = tx('🏆 승리! 끝까지 살아남았어요!'); if (window.playNice) window.playNice(); }
         else if (winner === -2) text = tx('무승부예요. 아무도 이기지 못했어요.');
         else if (winner >= 0 && players[winner]) text = tf('{n}님이 끝까지 살아남았어요!', { n: players[winner].nick });
         else text = tx('아무도 살아남지 못했어요.');
@@ -11363,6 +11569,7 @@
             try {
                 if (v) localStorage.setItem(NICK_KEY, v);
                 else localStorage.removeItem(NICK_KEY);
+                if (window.refreshHighScore) window.refreshHighScore();
             } catch (e) {}
             save.textContent = tx('저장됨');
             setTimeout(function () { save.textContent = tx('저장'); }, 1200);
