@@ -1110,7 +1110,26 @@
         }
 
         // 드럼 한 번 치기 (엔진에 따라 샘플, 레트로 노이즈, 일반 노이즈)
-        function drumHit(key, t, d) {
+        const METALIC_FILE = 'metalic_drum.mp3';
+        const GIANT_FILES = { bd: 'bass_drum.wav', cl: METALIC_FILE, hh: 'hihet.wav' };
+
+        function playBufferAt(buf, t) {
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(masterGain);
+            src.start(t);
+        }
+
+        function drumStepAt(step, t, giant) {
+            const keys = step.k === 'all' ? ['bd', 'cl', 'hh'] : [step.k];
+            keys.forEach(k => drumHit(k, t, step.d, giant));
+        }
+
+        function drumHit(key, t, d, giant) {
+            if (giant && GIANT_FILES[key] && ET_BUFFERS[GIANT_FILES[key]]) {
+                playBufferAt(ET_BUFFERS[GIANT_FILES[key]], t);
+                return;
+            }
             const sampleEngine = soundEngine === 'sf2026super';
             const retro = soundEngine === 'retro';
             if (sampleEngine) {
@@ -1138,6 +1157,83 @@
                 drum.play().catch(e => {});
                 nextDrumIdx = (nextDrumIdx + 1) % DRUM_POOL_SIZE;
             } catch (e) {}
+        }
+
+        let giantPreviewOn = false;
+        let giantIdx = 0;
+        let giantNext = 0;
+        let giantTimerId = null;
+
+        function giantLoopActive() {
+            return giantPreviewOn || !!gameState.isGiantDrum;
+        }
+
+        function giantLoopTick() {
+            if (!giantLoopActive() || !audioCtx) {
+                giantTimerId = null;
+                return;
+            }
+            if (giantNext < audioCtx.currentTime) giantNext = audioCtx.currentTime + 0.05;
+            while (giantNext < audioCtx.currentTime + 0.3) {
+                const step = DRUM_SEQ[giantIdx];
+                drumStepAt(step, giantNext, true);
+                giantNext += step.d;
+                giantIdx = (giantIdx + 1) % DRUM_SEQ.length;
+            }
+            giantTimerId = setTimeout(giantLoopTick, 100);
+        }
+
+        function startGiantLoop() {
+            initAudio();
+            if (!audioCtx) return;
+            Object.values(GIANT_FILES).forEach(f => {
+                if (ET_BUFFERS[f] === undefined) etLoad(f).catch(() => {});
+            });
+            if (!giantTimerId) {
+                giantIdx = 0;
+                giantNext = 0;
+                giantLoopTick();
+            }
+        }
+
+        function stopGiantLoopIfUnused() {
+            if (!giantLoopActive() && giantTimerId) {
+                clearTimeout(giantTimerId);
+                giantTimerId = null;
+            }
+        }
+
+        function startGiantPreview() {
+            giantPreviewOn = true;
+            startGiantLoop();
+        }
+
+        function stopGiantPreview() {
+            giantPreviewOn = false;
+            stopGiantLoopIfUnused();
+        }
+
+        function activateGiantDrum() {
+            if (enemies.length) {
+                enemies.forEach(e => spawnExplosion((e.x || 0) + 20, (e.y || 0) + 20, '#ef4444', 10));
+                enemies = [];
+                playDieAudio(monsterDieAudio);
+                playDieAudio(killAudio);
+            }
+            gameState.isGiantDrum = true;
+            stopBGM();
+            startGiantLoop();
+        }
+
+        function clearGiantDrum() {
+            gameState.isGiantDrum = false;
+            stopGiantLoopIfUnused();
+        }
+
+        function endGiantDrum() {
+            if (!gameState.isGiantDrum) return;
+            clearGiantDrum();
+            resumeGameMusic();
         }
 
         function playDrumBeat() {
@@ -1386,7 +1482,11 @@
                             // 드럼 순서표를 따라 한 번씩 소리를 바꾼다
                             const n = lane.hit;
                             lane.hit++;
-                            if (lane.keys) sfDrumKey(when, lane.keys[n % lane.keys.length]);
+                            if (lane.keys) {
+                                const k = lane.keys[n % lane.keys.length];
+                                if (lane.metal && k === 'cl' && ET_BUFFERS[METALIC_FILE]) playBufferAt(ET_BUFFERS[METALIC_FILE], when);
+                                else sfDrumKey(when, k);
+                            }
                             else sfDrum(when, lane.rates[n % lane.rates.length]);
                         }
                         else sfMusicNote(lane.type, ev.f, when, ev.d / f * 0.92, lane.vol);
@@ -1418,7 +1518,8 @@
                 const dOff = (drumOpts && drumOpts.offset) || 0;
                 for (let t = dOff; t < loopSec - 1e-6; t += drumSec) dev.push({ t: t, d: 0.06, f: 0 });
                 const dKeys = soundEngine === 'retro' ? null : ((drumOpts && drumOpts.seq) || ['hh']);
-                lanes.push({ drum: true, ev: dev, ptr: 0, rep: 0, last: -1, vol: 1, type: 'noise', rates: drumRates || [1], keys: dKeys, hit: 0 });
+                if (drumOpts && drumOpts.metal && dKeys) etLoad(METALIC_FILE).catch(() => {});
+                lanes.push({ drum: true, ev: dev, ptr: 0, rep: 0, last: -1, vol: 1, type: 'noise', rates: drumRates || [1], keys: dKeys, metal: !!(drumOpts && drumOpts.metal), hit: 0 });
             }
             toneSeqMode = mode;
             sfSeq = {
@@ -2086,8 +2187,22 @@
 
         let clearTimer = null;
 
+        function playBossClearMusic() {
+            if (!audioCtx) return;
+            const tracks = BOSS_CLEAR_BGM.tracks;
+            const lens = tracks.map(tr => tr.notes.reduce((a, n) => a + n.dur, 0));
+            const loop = Math.max(...lens);
+            const tail = lens[lens.length - 1];
+            playToneSequence('clear', tracks, 0, () => true, () => 1);
+            clearTimeout(clearTimer);
+            clearTimer = setTimeout(() => {
+                if (toneSeqMode === 'clear') stopToneSequence();
+            }, (loop + tail + 0.3) * 1000);
+        }
+
         function playStageClearMusic() {
             if (!audioCtx) return;
+            if (gameState.stage % 5 === 0) return;
             const tracks = stageClearTracks();
             const lens = tracks.map(tr => tr.notes.reduce((a, n) => a + n.dur, 0));
             const loop = Math.max(...lens);
@@ -2158,11 +2273,22 @@
             ]
         };
 
+        const BOSS_CLEAR_LEAD = S('c6:0.6 c6:0.6 b5:0.3 c6:0.3 d6:0.6 a5:1.2 g5:1.2 f5:0.6 f5:0.6 e5:0.3 f5:0.3 g5:0.6 d5:2.4 e5:0.6 e5:0.6 f#5:0.3 g5:0.6 a5:0.3 d6:1.2 g5:1.2 c6:0.6 c6:0.6 c6:0.3 b5:0.6 a5:0.3 b5:0.3 g4:0.3 g4:0.3 a4:0.3 b4:0.3 c5:0.3 d5:0.3');
+        const BOSS_CLEAR_FOLLOW = S('e5 e5 d5 e5 f5 f5 e5 d5 d5 c5 d5 e5 b4 c5 c5 d5 d5 f#5 a5 e5 a5 a5 f#5 f#5 f#5 g2 g3 b3 c4 b3 c4 b3');
+        const BOSS_CLEAR_BGM = {
+            drum: 0,
+            tracks: [
+                { type: 'sawtooth', vol: -18, notes: BOSS_CLEAR_LEAD },
+                { type: 'sawtooth', vol: -18, notes: BOSS_CLEAR_FOLLOW.map((n, i) => ({ note: n.note, dur: BOSS_CLEAR_LEAD[i] ? BOSS_CLEAR_LEAD[i].dur : 0.3 })) }
+            ]
+        };
+
         const BOSS_BGM = {
             // 보스 드럼 순서 (0.07초마다 하나씩)
             drum: 0.07,
             drumRates: [1],
             drumSeq: ['cl', 'cl', 'cl', 'cl', 'bd', 'hh', 'cl', 'hh'],
+            metalCl: true,
             tracks: [
                 { type: 'short', vol: -24, notes: S('a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 a4:0.07 c5:0.07 e5:0.07 a5:0.07 c6:0.07 a5:0.07 e5:0.07 c5:0.07 b4:0.07 c5:0.07 b4:0.07 c5:0.07 b4:0.07 c5:0.07 b4:0.07 c5:0.07 e5:0.035 f5:0.035 e5:0.035 f5:0.035 e5:0.035 f5:0.035 e5:0.035 f5:0.035 e5:0.035 g#5:0.035 g#5:0.035 e5:0.035 g#5:0.035 e5:0.035 a5:0.035 b5:0.035') },
                 { type: 'square',   vol: -30, notes: S('a2:1.12 g2:1.12 f2:1.12 e2:1.12') }
@@ -2198,7 +2324,7 @@
         }
 
         function drumOptsOf(data) {
-            return { offset: data.drumOffset || 0, seq: data.drumSeq || null };
+            return { offset: data.drumOffset || 0, seq: data.drumSeq || null, metal: !!data.metalCl };
         }
 
         function playToneSequence(mode, tracks, drumSec, shouldPlay, getSpeed, drumRates, drumOpts) {
@@ -2303,7 +2429,7 @@
                 'bgm',
                 data.tracks,
                 data.drum,
-                () => gameState.isActive && !(gameState.isWaterGun || gameState.isGolden || gameState.isNightmare || gameState.transitionState.active),
+                () => gameState.isActive && !(gameState.isWaterGun || gameState.isGolden || gameState.isNightmare || gameState.isGiantDrum || gameState.transitionState.active),
                 () => getSpeedFactor(gameState.timeLeft, gameState.stage % 5 === 0),
                 data.drumRates,
                 drumOptsOf(data)
@@ -2390,6 +2516,7 @@
                     if (zezeiyaActive && !zezeiyaConverted) convertOneEnemy();
                     zezeiyaActive = false;
                     pianoActive = false;
+                    endGiantDrum();
                     this.deductLife(1, true, true, 'cliff');
                 }
 
@@ -2811,6 +2938,7 @@
                             else if (Math.random() < 0.05) randItem = 'camera';
                             else if (Math.random() < 0.03) randItem = 'takeL';
                             else if (Math.random() < 0.04) randItem = 'drum';
+                            else if (Math.random() < 0.02) randItem = 'giantDrum';
             else if (Math.random() < 0.03) randItem = 'zezeiya';
             else if (Math.random() < 0.03) randItem = 'guitar';
             else if (Math.random() < 0.02) randItem = 'piano';
@@ -3423,6 +3551,9 @@
                     else if (item.type === 'drum') {
                         triggerDrumBlast();
                     }
+                    else if (item.type === 'giantDrum') {
+                        activateGiantDrum();
+                    }
                     else if (item.type === 'takeL') {
                         spawnExplosion(item.x + 22, item.y + 22, '#a855f7', 24);
                         if (!gameState.isDemo) {
@@ -3698,6 +3829,12 @@
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('🧲', item.x - gameState.cameraX + 22, item.y + 22 + hover);
+                }
+                else if (item.type === 'giantDrum') {
+                    ctx.font = '64px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🥁', item.x - gameState.cameraX + 22, item.y + 22 + hover);
                 }
                 else if (item.type === 'drum') {
                     ctx.font = '34px sans-serif';
@@ -4097,7 +4234,7 @@
             spawnExplosion(boss.x + boss.width / 2, boss.y + boss.height / 2, '#fbbf24', 60);
             boss = null;
             document.getElementById('boss-hp-container').classList.add('hidden');
-            playSynthSound('clear');
+            playBossClearMusic();
             if (soundEnabled) playDieAudio(congratAudio);
 
             goal = { x: 1400, y: 350, width: 70, height: 200 };
@@ -6438,6 +6575,7 @@
 
         function startStage(isNext = false) {
             initAudio();
+            if (!isNext) clearGiantDrum();
             if (demoTimeout) clearTimeout(demoTimeout);
 
             if (!isNext) {
@@ -6495,6 +6633,7 @@
 
         function triggerGameOver() {
             saveHighScoreIfNeeded();
+            clearGiantDrum();
             gameState.isActive = false;
             stopBGM();
             sixSevenAudio.pause();
@@ -6865,8 +7004,10 @@
         RP_BGM_LIST.push({ heading: '엔딩 · 타이틀 · 크레딧' });
         RP_BGM_LIST.push({ label: '엔딩', name: 'ending', data: () => BGM_ENDING });
         RP_BGM_LIST.push({ label: '타이틀', name: 'title', title: true });
+        RP_BGM_LIST.push({ label: '엄청 커다란 드럼', name: 'giant_drum', giant: true });
         RP_BGM_LIST.push({ label: '크레딧', name: 'credits', file: 'cradits_bgm.mp3' });
         RP_BGM_LIST.push({ label: '클리어', name: 'clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }) });
+        RP_BGM_LIST.push({ label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM });
         RP_BGM_LIST.push({ label: '기타', name: 'guitar', file: 'rice_guitar.mp3' });
         RP_BGM_LIST.push({ label: '피아노', name: 'piano', data: () => ({ drum: 0, tracks: [
             { type: 'piano', vol: -10, notes: PIANO_1 },
@@ -7013,6 +7154,7 @@
             if (!promptOpen) return;
             promptOpen = false;
             stopPreview();
+            if (giantPreviewOn) stopGiantPreview();
             rpFrame.src = 'about:blank';
             rpOverlay.hidden = true;
             const r = promptRestore;
@@ -7080,9 +7222,12 @@
         function rpOpenBgmList() {
             rpOpenList('BGM', RP_BGM_LIST, (entry, btn) => {
                 stopPreview();
+                stopGiantPreview();
                 initAudio();
                 if (entry.title) {
                     playTitleMusic();
+                } else if (entry.giant) {
+                    startGiantPreview();
                 } else if (entry.file) {
                     previewAudio = new Audio(entry.file);
                     previewAudio.loop = true;
@@ -7692,6 +7837,7 @@
                 let hit = 0;
                 for (let t = off0; t < loopSec - 1e-6; t += data.drum) {
                     if (soundEngine === 'retro') sfDrum(t / f, rates[hit % rates.length]);
+                    else if (data.metalCl && seq[hit % seq.length] === 'cl' && ET_BUFFERS[METALIC_FILE]) playBufferAt(ET_BUFFERS[METALIC_FILE], t / f);
                     else sfDrumKey(t / f, seq[hit % seq.length]);
                     hit++;
                 }
@@ -7702,7 +7848,9 @@
             const f = entry.speed || 1;
             const data = entry.data();
             const seconds = dlLoopSec(data) / f + 0.3;
-            return dlRender(seconds, () => dlScheduleBgm(data, f));
+            initAudio();
+            const ready = data.metalCl ? etLoad(METALIC_FILE).catch(() => {}) : Promise.resolve();
+            return ready.then(() => dlRender(seconds, () => dlScheduleBgm(data, f)));
         }
 
         const DL_TITLE = {
@@ -7743,6 +7891,33 @@
                 }
             }
             return midiWrite(ops, 60 / DL_TITLE_STEP);
+        }
+
+        function dlGiantSamples() {
+            initAudio();
+            const files = Object.values(GIANT_FILES).map(f => etLoad(f).catch(() => {}));
+            return Promise.all(files).then(() => dlRender(DRUM_SEQ_LEN + 0.5, () => {
+                let t = 0;
+                DRUM_SEQ.forEach(step => {
+                    drumStepAt(step, t, true);
+                    t += step.d;
+                });
+            }));
+        }
+
+        function dlGiantMid() {
+            const ops = [];
+            let t = 0;
+            DRUM_SEQ.forEach(step => {
+                const keys = step.k === 'all' ? ['bd', 'cl', 'hh'] : [step.k];
+                keys.forEach(k => {
+                    const note = DL_DRUM_NOTE[k] || 42;
+                    ops.push({ t: t, o: 1, b: [0x99, note, 100] });
+                    ops.push({ t: t + Math.min(0.03, step.d * 0.5), o: 2, b: [0x89, note, 0] });
+                });
+                t += step.d;
+            });
+            return midiWrite(ops, TONE_BASE_BPM);
         }
 
         function dlBgmWav(entry) {
@@ -7842,6 +8017,11 @@
 
         function bgmOptions(entry) {
             if (!entry.name) return null;
+            if (entry.giant) return [
+                { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlGiantSamples().then(s => mmEncodeWav(s, 44100)) },
+                { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlGiantMid()], { type: 'audio/midi' })) },
+                { label: 'mp3로 저장', file: entry.name + '.mp3', make: () => dlGiantSamples().then(s => dlEncodeMp3(s, 44100)) }
+            ];
             if (entry.title) return [
                 { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlTitleSamples().then(s => mmEncodeWav(s, 44100)) },
                 { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlTitleMid()], { type: 'audio/midi' })) },
@@ -8654,6 +8834,7 @@
 
         function resumeGameMusic() {
             if (!gameState.isActive || gameState.isDemo || promptOpen || settingsOpen) return;
+            if (gameState.isGiantDrum) return;
             if (gameState.isWaterGun || gameState.isGolden || gameState.isNightmare) {
                 if (sixSevenAudio.paused) {
                     sixSevenAudio.play().catch(() => {});
