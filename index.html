@@ -3,7 +3,7 @@
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Rice Jump!</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
         body {
@@ -1437,6 +1437,7 @@
         }
 
         function applyEngineFiles() {
+            sfGen++;
             SF_FILES = soundEngine === 'retro' ? SF_FILES_RETRO : SF_FILES_DEFAULT;
             Object.keys(sfBuffers).forEach(function (k) { delete sfBuffers[k]; });
             sfReady = false;
@@ -1688,19 +1689,25 @@
         }
         let sfReady = false;
         let sfLoading = false;
+        let sfGen = 0;
+        let sfFailedGen = -1;
 
         function loadSfSamples() {
-            if (sfReady || sfLoading) return;
+            if (sfReady || sfLoading || sfFailedGen === sfGen) return;
             if (!audioCtx) { try { initAudio(); } catch (e) {} }
             if (!audioCtx) return;
             sfLoading = true;
-            const loadOne = k => fetch(SF_FILES[k].file)
+            const gen = sfGen;
+            const table = SF_FILES;
+            const loadOne = k => fetch(table[k].file)
                 .then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
                 .then(b => audioCtx.decodeAudioData(b))
-                .then(buf => { sfBuffers[k] = buf; });
-            Promise.all(Object.keys(SF_FILES).map(k => loadOne(k).then(() => true).catch(() => false)))
+                .then(buf => { if (gen === sfGen) sfBuffers[k] = buf; });
+            Promise.all(Object.keys(table).map(k => loadOne(k).then(() => true).catch(() => false)))
                 .then(results => {
+                    if (gen !== sfGen) return;
                     sfReady = results.some(Boolean);
+                    if (!sfReady) sfFailedGen = gen;
                     sfLoading = false;
                 });
         }
@@ -1711,9 +1718,39 @@
             return ['square', 'saw', 'srjs'].indexOf(key) >= 0;
         }
 
+        // 샘플 파일이 없을 때 쓰는 대체 음 (파일 없이도 소리가 나게)
+        function sfFallbackPlay(key, points, t, dur, vol, group) {
+            if (!audioCtx || !masterGain || !isFinite(t)) return null;
+            const isDrum = ['bd', 'cl', 'hh', 'noise', 'boom'].indexOf(key) >= 0;
+            const len = Math.max(0.02, dur == null ? 0.25 : dur);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(Math.min(1, (vol || 1) * 0.3), t);
+            g.gain.linearRampToValueAtTime(0.0001, t + len);
+            g.connect(masterGain);
+            let src;
+            if (isDrum) {
+                src = audioCtx.createBufferSource();
+                src.buffer = drumNoiseBuffer();
+            } else {
+                src = audioCtx.createOscillator();
+                src.type = key === 'square' ? 'square' : (key === 'saw' ? 'sawtooth' : 'triangle');
+                const clampF = f => Math.max(20, Math.min(20000, f));
+                const pts = points && points.length ? points : [[440, 0]];
+                src.frequency.setValueAtTime(clampF(pts[0][0]), t);
+                for (let i = 1; i < pts.length; i++) {
+                    src.frequency.exponentialRampToValueAtTime(clampF(pts[i][0]), t + pts[i][1]);
+                }
+            }
+            src.connect(g);
+            src.start(t);
+            src.stop(t + len + 0.02);
+            if (group) { group.add(src); src.onended = () => group.delete(src); }
+            return src;
+        }
+
         function sfPlayKey(key, base, points, t, dur, vol, group) {
             const buf = sfBuffers[key];
-            if (!buf) return null;
+            if (!buf) return sfFallbackPlay(key, points, t, dur, vol, group);
             const level = group ? vol : Math.min(1, vol * SF_EFFECT_BOOST);
             const src = audioCtx.createBufferSource();
             src.buffer = buf;
@@ -1793,6 +1830,15 @@
         }
 
         function playSynthSound(type) {
+            try {
+                playSynthSoundInner(type);
+            } catch (e) {
+                console.error('효과음 오류(게임은 계속 진행):', e);
+                try { lastSoundError = String((e && e.message) || e); } catch (_) {}
+            }
+        }
+
+        function playSynthSoundInner(type) {
             if (!audioCtx || !soundEnabled) return;
             if (usesSamples()) {
                 if (sfReady) {
@@ -2549,11 +2595,26 @@
                 if (this.x < 0) this.x = 0;
 
                 if (this.y > canvas.height + 150) {
-                    if (zezeiyaActive && !zezeiyaConverted) convertOneEnemy();
+                    const safeRun = (fn) => { try { fn(); } catch (e) { reportLoopError(e); } };
+                    safeRun(() => { if (zezeiyaActive && !zezeiyaConverted) convertOneEnemy(); });
                     zezeiyaActive = false;
                     pianoActive = false;
-                    endGiantDrum();
-                    this.deductLife(1, true, true, 'cliff');
+                    safeRun(() => endGiantDrum());
+                    let lifeDone = true;
+                    try { this.deductLife(1, true, true, 'cliff'); } catch (e) { lifeDone = false; reportLoopError(e); }
+                    // 안전장치: 목숨 차감이 실패했거나 위치가 그대로면 시작 지점으로 강제 복귀
+                    if (!lifeDone || this.y > canvas.height + 150) {
+                        if (lifeDone) {
+                            gameState.lives = Math.max(0, gameState.lives - 1);
+                            const livesEl = document.getElementById('lives-display');
+                            if (livesEl) livesEl.innerText = gameState.lives;
+                        }
+                        this.x = Math.max(100, this.x - 200);
+                        this.y = 100;
+                        this.vx = 0;
+                        this.vy = 0;
+                        this.invincibleCooldown = 90;
+                    }
                 }
 
                 if (this.invincibleCooldown > 0) this.invincibleCooldown--;
@@ -4204,7 +4265,7 @@
         }
 
         let lastSoundError = '';
-        window.addEventListener('error', e => { lastSoundError = String((e && (e.message || (e.error && e.error.message))) || ''); });
+        window.addEventListener('error', e => { const m = String((e && (e.message || (e.error && e.error.message))) || ''); if (m && m !== 'Script error.') lastSoundError = m; else if (!lastSoundError) lastSoundError = m || '(알 수 없음)'; });
         window.addEventListener('unhandledrejection', e => { lastSoundError = String((e && e.reason && (e.reason.message || e.reason)) || ''); });
         function soundEngineName() {
             return soundEngine === 'sf2026super' ? '자체 개발' : (soundEngine === 'retro' ? '레트로' : '브라우저 기본');
@@ -4389,13 +4450,26 @@
         }
 
         let animationFrameId = null;
+        function reportLoopError(e) {
+            console.error('게임 오류(게임은 계속 진행):', e);
+            try { lastSoundError = String((e && e.stack) || (e && e.message) || e).slice(0, 300); } catch (_) {}
+        }
+
         function loop() {
             try {
                 update();
+            } catch (e) {
+                reportLoopError(e);
+            }
+            try {
                 draw();
+            } catch (e) {
+                reportLoopError(e);
+            }
+            try {
                 if (is3D() && GL3D.ready) render3D();
             } catch (e) {
-                console.error(e);
+                reportLoopError(e);
             }
             animationFrameId = requestAnimationFrame(loop);
         }
@@ -8081,6 +8155,7 @@
             if (window.lamejs) return Promise.resolve(window.lamejs);
             return new Promise((resolve, reject) => {
                 const sc = document.createElement('script');
+                sc.crossOrigin = 'anonymous';
                 sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';
                 sc.onload = () => resolve(window.lamejs);
                 sc.onerror = () => reject(new Error('lame'));
@@ -8538,6 +8613,7 @@
             if (!GL3D.loading) {
                 GL3D.loading = new Promise((resolve, reject) => {
                     const sc = document.createElement('script');
+                    sc.crossOrigin = 'anonymous';
                     sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
                     sc.onload = () => resolve(window.THREE);
                     sc.onerror = () => reject(new Error('three.js 로드 실패'));
@@ -9884,7 +9960,7 @@
             cursor: pointer;
         }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <script>
 (function () {
     if (typeof gameState === 'undefined') return;
