@@ -736,6 +736,7 @@
             <h2 id="clear-title" class="text-3xl md:text-4xl text-emerald-400 mb-4 retro-text animate-pulse">STAGE CLEAR!!</h2>
             <p id="clear-desc" class="text-xs text-yellow-300 mb-4">보상으로 생명력이 회복되었습니다!</p>
             <p id="final-score" class="text-sm text-white mb-8">현재 점수: 0</p>
+            <button id="shop-btn" class="retro-btn px-8 py-4 bg-amber-300 hover:bg-amber-200 text-black font-extrabold rounded-lg border-2 border-white text-sm cursor-pointer hidden" type="button">🍚 아이템 샵</button>
             <button id="next-btn" class="retro-btn px-8 py-4 bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold rounded-lg border-2 border-white text-sm cursor-pointer">
                 다음 단계로 진입
             </button>
@@ -811,7 +812,7 @@
             <button class="ed-tool" data-tool="brick" type="button">❓ 블록</button>
             <select id="ed-item" class="st-select" hidden>
                 <option value="">빈 블록</option>
-                <option value="coin" selected>코인</option>
+                <option value="coin" selected>쌀</option>
                 <option value="golden">황금 67</option>
                 <option value="blue">파란 67</option>
                 <option value="fake">핑크 상자</option>
@@ -889,6 +890,14 @@
                     <option value="tone">브라우저 기본 사운드</option>
                     <option value="sf2026super">자체 개발 사운드 기술</option>
                     <option value="retro">레트로 게임 스타일 사운드</option>
+                </select>
+            </div>
+            <div class="st-row">
+                <span>음성 언어</span>
+                <select id="st-voice-lang" class="st-select">
+                    <option value="auto">자동</option>
+                    <option value="ko">한국어</option>
+                    <option value="en">영어</option>
                 </select>
             </div>
             <div class="st-row">
@@ -1051,8 +1060,328 @@
     </div>
 
     <script>
-        const helloAudio = new Audio('안녕하세요.mp3');
-        const sixSevenAudio = new Audio('six seven!.mp3');
+        // ===== 쌀(코인) · 아이템 샵 =====
+        const RICE_KEY = 'riceCoins';
+        const RICE_ITEM_KEY = 'riceItems';
+        let riceCoins = 0;
+        let riceItems = { nuke: 0, skip: 0 };
+        let nukedWorld = -1;
+        try {
+            riceCoins = parseInt(localStorage.getItem(RICE_KEY) || '0', 10) || 0;
+            const savedItems = JSON.parse(localStorage.getItem(RICE_ITEM_KEY) || 'null');
+            if (savedItems) riceItems = Object.assign({ nuke: 0, skip: 0 }, savedItems);
+        } catch (e) {}
+        function saveRice() {
+            try {
+                localStorage.setItem(RICE_KEY, String(riceCoins));
+                localStorage.setItem(RICE_ITEM_KEY, JSON.stringify(riceItems));
+            } catch (e) {}
+        }
+        function playRiceFile(name) {
+            if (!soundEnabled) return;
+            try { new Audio(name).play().catch(() => {}); } catch (e) {}
+        }
+        // 쌀 소리: 10개 '밥좀그만!' 한 번, 130개 '(130rice)' 한 번, 150개 이상이면 먹을 때마다 '(150rice)', 그 밖은 띠리링
+        function playRiceSound(n) {
+            if (n === 10) playRiceFile('밥좀그만!.mp3');
+            else if (n === 130) playRiceFile('밥좀그만!(130rice).mp3');
+            else if (n >= 150) playRiceFile('밥좀그만!(150rice).mp3');
+            else playSynthSound('item_get');
+        }
+        function addRice() {
+            riceCoins++;
+            saveRice();
+            playRiceSound(riceCoins);
+        }
+
+        // ===== 샵 음악 (정해진 노트를 반복) =====
+        const NOTE_PC = { c: 0, 'c#': 1, d: 2, 'd#': 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, a: 9, 'a#': 10, b: 11 };
+        function noteHz(name) {
+            const m = name.match(/^([a-g]#?)(\d)$/);
+            const midi = (parseInt(m[2], 10) + 1) * 12 + NOTE_PC[m[1]];
+            return 440 * Math.pow(2, (midi - 69) / 12);
+        }
+        function noteList(pairs) { return pairs.map(([n, d]) => ({ f: noteHz(n), d, rest: false })); }
+        const SHOP_TRIANGLE = noteList([['c3',0.125],['d3',0.125],['e3',0.125],['f3',0.125],['g3',0.125],['f3',0.125],['e3',0.125],['d3',0.125],['e3',0.125],['f3',0.125],['g3',0.125],['a3',0.125],['b3',0.5]]);
+        const SHOP_SQUARE_BASE = noteList([['a#3',0.125],['c4',0.125],['c4',0.125],['a#3',0.125],['c4',0.125]]);
+        const SHOP_NOISE_INTRO_TEXT = `0.125s 0.25s silent 0.125s 0.125s 0.125s 0.125s 0.125s 0.125s 0.125s 0.125s 0.125s`;
+        const SHOP_NOISE_GROUP_TEXT = `0.03125s 0.03125s silent`;
+        function parseNoise(text) {
+            const toks = text.match(/silent|[\d.]+s/g) || [];
+            let prev = 0.125;
+            return toks.map(t => {
+                if (t === 'silent') return { f: 0, d: prev, rest: true };   // silent은 바로 앞 음과 같은 길이의 쉼
+                prev = parseFloat(t);
+                return { f: 0, d: prev, rest: false };
+            });
+        }
+        function sumDur(evs) { return evs.reduce((a, e) => a + e.d, 0); }
+        function fitToLength(evs, len) {
+            const out = [];
+            let total = 0;
+            while (total < len - 1e-9) {
+                for (const e of evs) {
+                    if (total >= len - 1e-9) break;
+                    const d = Math.min(e.d, len - total);
+                    out.push({ f: e.f, d, rest: e.rest });
+                    total += d;
+                }
+            }
+            return out;
+        }
+        let shopAudio = null;
+        function scheduleShopEvent(track, ev, t, out) {
+            const ac = audioCtx;
+            if (track.wave === 'noise') {
+                if (ev.rest) return;
+                const len = Math.min(ev.d, 0.2);
+                const src = ac.createBufferSource();
+                src.buffer = drumNoiseBuffer();
+                const g = ac.createGain();
+                g.gain.setValueAtTime(track.vol, t);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+                src.connect(g); g.connect(out);
+                src.start(t); src.stop(t + len + 0.02);
+            } else {
+                const o = ac.createOscillator();
+                o.type = track.wave;
+                o.frequency.setValueAtTime(ev.f, t);
+                const g = ac.createGain();
+                g.gain.setValueAtTime(track.vol, t);
+                g.gain.setValueAtTime(track.vol, t + ev.d * 0.8);
+                g.gain.linearRampToValueAtTime(0.0001, t + ev.d);
+                o.connect(g); g.connect(out);
+                o.start(t); o.stop(t + ev.d + 0.02);
+            }
+        }
+        function startShopMusic() {
+            stopShopMusic();
+            if (!soundEnabled || !audioCtx || !masterGain) return;
+            const out = audioCtx.createGain();
+            out.gain.value = 1;
+            out.connect(masterGain);
+            const triLen = sumDur(SHOP_TRIANGLE);
+            // 네모파: 5음을 한 번 연주하고, 세모파 한 바퀴가 끝날 때까지 쉼
+            const squareSeq = SHOP_SQUARE_BASE.concat([{ f: 0, d: triLen - sumDur(SHOP_SQUARE_BASE), rest: true }]);
+            // 노이즈: 도입부는 한 번, 그 뒤 0.03125s 그룹은 세모파가 끝날 때까지만 반복
+            const noiseIntro = parseNoise(SHOP_NOISE_INTRO_TEXT);
+            const noiseSeq = noiseIntro.concat(fitToLength(parseNoise(SHOP_NOISE_GROUP_TEXT), triLen - sumDur(noiseIntro)));
+            const tracks = [
+                { wave: 'triangle', vol: 0.12, events: SHOP_TRIANGLE, period: triLen },
+                { wave: 'square',   vol: 0.12, events: squareSeq, period: triLen },
+                { wave: 'noise',    vol: 0.2,  events: noiseSeq, period: triLen }
+            ];
+            const state = { out, tracks, timer: null, stopped: false };
+            tracks.forEach(tr => { tr.next = audioCtx.currentTime + 0.05; });
+            const pump = () => {
+                if (state.stopped) return;
+                const horizon = audioCtx.currentTime + 0.6;
+                tracks.forEach(tr => {
+                    if (!(tr.period > 0)) return;
+                    while (tr.next < horizon) {
+                        let t = tr.next;
+                        for (const ev of tr.events) {
+                            if (!ev.rest) scheduleShopEvent(tr, ev, t, out);
+                            t += ev.d;
+                        }
+                        tr.next += tr.period;
+                    }
+                });
+            };
+            pump();
+            state.timer = setInterval(pump, 150);
+            shopAudio = state;
+        }
+        function stopShopMusic() {
+            if (!shopAudio) return;
+            const s = shopAudio;
+            shopAudio = null;
+            s.stopped = true;
+            clearInterval(s.timer);
+            try {
+                s.out.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+                setTimeout(() => { try { s.out.disconnect(); } catch (e) {} }, 300);
+            } catch (e) {}
+        }
+
+        // ===== 아이템 샵 UI =====
+        const SHOP_LIST = [
+            { id: 'nuke',   name: '초거대 핵미사일', price: 100, usable: true,  desc: '던지면 이번 테마(10스테이지)의 모든 적과 보스가 사라집니다. 다음 테마부터 몬스터가 다시 나옵니다.' },
+            { id: 'skip',   name: '1스테이지 스킵', price: 10,  usable: true,  desc: '먹으면 다음 스테이지로 바로 넘어갑니다.' },
+            { id: 'giant',  name: '초초초초초초초초초초초거대 식세븐', price: 200, usable: false, desc: '핑크, 자폭을 제외한 모든 식세븐 색이 섞인 거대한 식스세븐.' },
+            { id: 'eternalL', name: '영원 L', price: 150, usable: false, desc: '게임 엔딩까지 효과가 지속됩니다. 다시 해보기를 누르면 효과가 끝납니다.' },
+            { id: 'pick',   name: '원하는 아이템 얻기', price: 50, usable: false, desc: '스테이지에 나오는 아이템 목록에서 골라 착용하고 시작합니다.' }
+        ];
+        function ensureShop() {
+            let el = document.getElementById('shop-overlay');
+            if (el) return el;
+            el = document.createElement('div');
+            el.id = 'shop-overlay';
+            el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);display:none;flex-direction:column;align-items:center;padding:24px;overflow:auto;z-index:9500;color:#fff;';
+            el.innerHTML = '<h2 style="font-size:22px;font-weight:800;margin:8px 0;color:#fbbf24;">🍚 아이템 샵</h2>' +
+                '<div id="shop-rice" style="margin-bottom:14px;font-weight:700;"></div>' +
+                '<div id="shop-list" style="width:min(520px,100%);display:flex;flex-direction:column;gap:10px;"></div>' +
+                '<button id="shop-close" type="button" style="margin-top:18px;padding:12px 28px;border-radius:8px;border:2px solid #fff;background:#fbbf24;color:#000;font-weight:800;cursor:pointer;">닫기</button>';
+            document.body.appendChild(el);
+            el.querySelector('#shop-close').addEventListener('click', closeShop);
+            return el;
+        }
+        function renderShop() {
+            document.getElementById('shop-rice').textContent = '보유 쌀: ' + riceCoins + '개';
+            const list = document.getElementById('shop-list');
+            list.innerHTML = '';
+            SHOP_LIST.forEach(it => {
+                const row = document.createElement('div');
+                row.style.cssText = 'border:2px solid #444;border-radius:10px;padding:10px 12px;background:#111;display:flex;gap:10px;align-items:center;justify-content:space-between;';
+                const info = document.createElement('div');
+                info.style.cssText = 'flex:1;min-width:0;';
+                const owned = it.usable ? '<div style="font-size:12px;color:#86efac;margin-top:4px;">보유 ' + (riceItems[it.id] || 0) + '개</div>' : '';
+                const soon = it.usable ? '' : ' <span style="color:#888;font-size:12px;">(준비 중)</span>';
+                info.innerHTML = '<div style="font-weight:800;">' + it.name + soon + '</div>' +
+                    '<div style="font-size:12px;color:#bbb;margin-top:4px;">' + it.desc + '</div>' + owned;
+                const can = it.usable && riceCoins >= it.price;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = it.price + '개';
+                btn.disabled = !can;
+                btn.style.cssText = 'padding:10px 14px;border-radius:8px;border:2px solid #fff;font-weight:800;white-space:nowrap;cursor:' + (can ? 'pointer' : 'not-allowed') + ';background:' + (can ? '#fbbf24' : '#333') + ';color:' + (can ? '#000' : '#777') + ';';
+                btn.addEventListener('click', () => buyItem(it));
+                row.appendChild(info);
+                row.appendChild(btn);
+                list.appendChild(row);
+            });
+        }
+        function buyItem(it) {
+            if (!it.usable || riceCoins < it.price) return;
+            riceCoins -= it.price;
+            riceItems[it.id] = (riceItems[it.id] || 0) + 1;
+            saveRice();
+            renderShop();
+        }
+        function openShop() {
+            const el = ensureShop();
+            renderShop();
+            el.style.display = 'flex';
+            startShopMusic();
+        }
+        function closeShop() {
+            const el = document.getElementById('shop-overlay');
+            if (el) el.style.display = 'none';
+            stopShopMusic();
+        }
+
+        // ===== 게임 중 아이템 버튼 (핵미사일 · 스킵) =====
+        function ensureItemBtns() {
+            let el = document.getElementById('item-btns');
+            if (el) return el;
+            el = document.createElement('div');
+            el.id = 'item-btns';
+            el.style.cssText = 'position:fixed;right:12px;bottom:96px;display:none;flex-direction:column;gap:8px;z-index:900;';
+            el.innerHTML = '<button id="btn-nuke" type="button" style="padding:10px 14px;border-radius:8px;border:2px solid #fff;background:#ef4444;color:#fff;font-weight:800;">💣 핵 (N)</button>' +
+                '<button id="btn-skip" type="button" style="padding:10px 14px;border-radius:8px;border:2px solid #fff;background:#fbbf24;color:#000;font-weight:800;">⏭ 스킵</button>';
+            document.body.appendChild(el);
+            el.querySelector('#btn-nuke').addEventListener('click', throwNuke);
+            el.querySelector('#btn-skip').addEventListener('click', useSkip);
+            return el;
+        }
+        function updateItemBtns() {
+            if (!document.body) return;
+            const el = ensureItemBtns();
+            const inPlay = gameState.isActive && !gameState.isDemo && !gameState.isCustom;
+            const nukeN = riceItems.nuke || 0;
+            const skipN = riceItems.skip || 0;
+            el.style.display = (inPlay && (nukeN > 0 || skipN > 0)) ? 'flex' : 'none';
+            const bn = el.querySelector('#btn-nuke');
+            const bs = el.querySelector('#btn-skip');
+            bn.style.display = nukeN > 0 ? 'block' : 'none';
+            bn.textContent = '💣 핵 (N) ×' + nukeN;
+            bs.style.display = skipN > 0 ? 'block' : 'none';
+            bs.textContent = '⏭ 스킵 ×' + skipN;
+        }
+        setInterval(updateItemBtns, 250);
+
+        function playNukeSound() {
+            if (!soundEnabled || !audioCtx || !masterGain) return;
+            const ac = audioCtx;
+            const t = ac.currentTime + 0.01;
+            const dur = 0.25;
+            [['sine', 2000, 500], ['triangle', 1800, 300], ['square', 1600, 100], ['sawtooth', 1400, 50]].forEach(([type, f0, f1]) => {
+                const o = ac.createOscillator();
+                o.type = type;
+                o.frequency.setValueAtTime(f0, t);
+                o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+                const g = ac.createGain();
+                g.gain.setValueAtTime(0.25, t);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                o.connect(g); g.connect(masterGain);
+                o.start(t); o.stop(t + dur + 0.02);
+            });
+        }
+        function launchNukeRocket() {
+            const r = document.createElement('div');
+            r.textContent = '🚀';
+            r.style.cssText = 'position:fixed;left:-80px;top:40%;font-size:48px;z-index:9400;pointer-events:none;transition:left 0.6s linear;';
+            document.body.appendChild(r);
+            requestAnimationFrame(() => requestAnimationFrame(() => { r.style.left = '105%'; }));
+            setTimeout(() => {
+                r.remove();
+                const f = document.createElement('div');
+                f.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0.9;z-index:9399;pointer-events:none;transition:opacity 0.5s;';
+                document.body.appendChild(f);
+                requestAnimationFrame(() => { f.style.opacity = '0'; });
+                setTimeout(() => f.remove(), 600);
+            }, 650);
+        }
+        // 핵미사일: 이번 테마의 모든 적과 보스 제거. 같은 테마에서는 다시 나오지 않음
+        function throwNuke() {
+            if (!gameState.isActive || gameState.isDemo || gameState.isCustom) return;
+            if (!(riceItems.nuke > 0)) return;
+            riceItems.nuke--;
+            saveRice();
+            nukedWorld = getWorldIdx(gameState.stage);
+            enemies.forEach(e => spawnExplosion(e.x + e.width / 2, e.y + e.height / 2, '#ef4444', 10));
+            enemies = [];
+            if (boss) triggerBossDefeat();
+            playNukeSound();
+            launchNukeRocket();
+            updateItemBtns();
+        }
+        // 스킵: 다음 스테이지로 바로 이동
+        function useSkip() {
+            if (!gameState.isActive || gameState.isDemo || gameState.isCustom) return;
+            if (!(riceItems.skip > 0) || gameState.stage >= 50) return;
+            riceItems.skip--;
+            saveRice();
+            gameState.isActive = false;
+            stopBGM();
+            sixSevenAudio.pause();
+            stopSixSevenVibration();
+            if (timerInterval) clearInterval(timerInterval);
+            gameState.stage++;
+            startStage(true);
+            updateItemBtns();
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const tag = (e.target && e.target.tagName) || '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+            if (e.key === 'n' || e.key === 'N') throwNuke();
+        });
+
+        const VOICE_LANG_KEY = 'riceVoiceLang';
+        let voiceLang = 'auto';
+        try { const sv = localStorage.getItem(VOICE_LANG_KEY); if (sv === 'ko' || sv === 'en') voiceLang = sv; } catch (e) {}
+        // 음성 언어별 파일 표
+        //  자동: 기존 그대로 / 한국어: six seven만 67 / 영어: 안녕하세요·에휴만 영어 파일
+        const VOICE_FILES = {
+            auto: { hello: '안녕하세요.mp3', six: 'six seven!.mp3', over: '에휴우우우우우우우~~!.mp3' },
+            ko:   { hello: '안녕하세요.mp3', six: '67.mp3',         over: '에휴우우우우우우우~~!.mp3' },
+            en:   { hello: 'Hello.mp3',      six: 'six seven!.mp3', over: 'ahhhhh.mp3' }
+        };
+        function voiceSrc(key) { return VOICE_FILES[voiceLang][key]; }
+
+        const helloAudio = new Audio(voiceSrc('hello'));
+        const sixSevenAudio = new Audio(voiceSrc('six'));
         const cameraAudio = new Audio('screen_record_camera.mp3');
         const takeLAudio = new Audio('l을가져가.mp3');
         sixSevenAudio.loop = true;
@@ -1090,7 +1419,7 @@
                 if (p && p.catch) p.catch(() => {});
             } catch (e) {}
         }
-        const gameoverAudio = new Audio('에휴우우우우우우우~~!.mp3');
+        const gameoverAudio = new Audio(voiceSrc('over'));
 
         const DRUM_POOL_SIZE = 8;
         const drumPool = [];
@@ -1442,6 +1771,8 @@
             Object.keys(sfBuffers).forEach(function (k) { delete sfBuffers[k]; });
             sfReady = false;
             sfLoading = false;
+            sfMissing = null;
+            sfRetryAt = 0;
         }
 
         const SF_KIND = {
@@ -1690,32 +2021,32 @@
         let sfReady = false;
         let sfLoading = false;
         let sfGen = 0;
-        let sfFailedGen = -1;
+        let sfRetryAt = 0;
+        let sfMissing = null;   // null: 아직 시도 안 함, 배열: 실패한 키 목록
 
+        // 파일이 나중에 올라와도 다시 시도하도록, 실패한 것만 일정 간격으로 재시도
         function loadSfSamples() {
-            if (sfReady || sfLoading || sfFailedGen === sfGen) return;
+            if (sfLoading) return;
+            if (sfMissing !== null && sfMissing.length === 0) return;
+            if (performance.now() < sfRetryAt) return;
             if (!audioCtx) { try { initAudio(); } catch (e) {} }
             if (!audioCtx) return;
             sfLoading = true;
             const gen = sfGen;
             const table = SF_FILES;
+            const keys = sfMissing === null ? Object.keys(table) : sfMissing.slice();
             const loadOne = k => fetch(table[k].file)
                 .then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
                 .then(b => audioCtx.decodeAudioData(b))
                 .then(buf => { if (gen === sfGen) sfBuffers[k] = buf; });
-            Promise.all(Object.keys(table).map(k => loadOne(k).then(() => true).catch(() => false)))
+            Promise.all(keys.map(k => loadOne(k).then(() => true).catch(() => false)))
                 .then(results => {
                     if (gen !== sfGen) return;
-                    sfReady = results.some(Boolean);
-                    if (!sfReady) sfFailedGen = gen;
+                    sfMissing = keys.filter((k, i) => !results[i]);
+                    sfReady = Object.keys(sfBuffers).length > 0;
+                    if (sfMissing.length) sfRetryAt = performance.now() + 5000;
                     sfLoading = false;
                 });
-        }
-
-        // 레트로 엔진의 펄스 25%는 반복, 자체 개발 엔진의 벨은 한 번만 재생
-        function sfLoopKey(key) {
-            if (key === 'bell') return soundEngine === 'retro';
-            return ['square', 'saw', 'srjs'].indexOf(key) >= 0;
         }
 
         // 샘플 파일이 없을 때 쓰는 대체 음 (파일 없이도 소리가 나게)
@@ -2522,9 +2853,9 @@
             if (toneSeqMode === 'bgm') stopToneSequence();
         }
 
-        let currentSixSevenSrc = 'six seven!.mp3';
+        let currentSixSevenSrc = voiceSrc('six');
         function updateSixSevenBGM() {
-            let targetSrc = 'six seven!.mp3';
+            let targetSrc = voiceSrc('six');
             const isBoss = (gameState.stage % 5 === 0);
             const limit60 = isBoss ? 50 : 60;
 
@@ -3062,6 +3393,16 @@
 
                 platforms.push({ x: gameState.levelWidth - 750, y: 550, width: 800, height: 200 });
                 goal = { x: gameState.levelWidth - 300, y: 350, width: 70, height: 200 };
+            }
+            // 핵미사일을 쓴 테마에서는 적과 보스가 다시 나오지 않음
+            if (gameState.stage === 1 && !gameState.isCustom) nukedWorld = -1;
+            if (!gameState.isCustom && nukedWorld !== -1 && nukedWorld === getWorldIdx(gameState.stage)) {
+                enemies = [];
+                if (boss) {
+                    boss = null;
+                    document.getElementById('boss-hp-container').classList.add('hidden');
+                    goal = { x: gameState.levelWidth - 300, y: 350, width: 70, height: 200 };
+                }
             }
         }
 
@@ -3715,7 +4056,8 @@
                         }, 1200);
                     }
                     else {
-                        playSynthSound('item_get'); 
+                        if (item.type === 'coin' && !gameState.isDemo) addRice();
+                        else playSynthSound('item_get');
                         gameState.score += 100;
                     }
                     updateScoreDisplay();
@@ -3887,7 +4229,13 @@
                 ctx.save();
                 const hover = item.isPopping ? 0 : Math.sin(Date.now() / 150 + item.x) * 6;
 
-                if (item.type === 'golden') {
+                if (item.type === 'coin') {
+                    ctx.font = '22px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🍚', item.x - gameState.cameraX + 12, item.y + 12 + hover);
+                }
+                else if (item.type === 'golden') {
                     ctx.fillStyle = '#fbbf24';
                     ctx.shadowBlur = 15;
                     ctx.shadowColor = '#fbbf24';
@@ -4275,7 +4623,10 @@
                 '소리 엔진: ' + soundEngineName(),
                 '샘플 파일 로드: ' + Object.keys(sfBuffers).length + '개',
                 '샘플 준비 상태: ' + (sfReady ? '준비됨' : '준비 안 됨'),
+                '샘플 못 찾은 파일: ' + (sfMissing && sfMissing.length ? sfMissing.join(', ') : '없음'),
                 '오디오 상태: ' + (audioCtx ? audioCtx.state : '시작 전(화면을 한 번 누르세요)'),
+                '게임 루프 마지막 실행: ' + (lastLoopAt ? Math.round((performance.now() - lastLoopAt) / 1000) + '초 전' : '없음'),
+                '3D 화면 상태: ' + (GL3D.canvas ? (GL3D.lostCtx ? '컨텍스트 손실' : '정상') : '사용 안 함'),
                 '마지막 오류: ' + (lastSoundError || '없음')
             ].join('\n');
         }
@@ -4450,12 +4801,14 @@
         }
 
         let animationFrameId = null;
+        let lastLoopAt = 0;
         function reportLoopError(e) {
             console.error('게임 오류(게임은 계속 진행):', e);
             try { lastSoundError = String((e && e.stack) || (e && e.message) || e).slice(0, 300); } catch (_) {}
         }
 
         function loop() {
+            lastLoopAt = performance.now();
             try {
                 update();
             } catch (e) {
@@ -6921,6 +7274,8 @@
                 document.getElementById('next-btn').innerText = '에디터로 돌아가기';
             }
             document.getElementById('clear-screen').classList.remove('hidden');
+            // 보스 스테이지를 깨면 아이템 샵 버튼 표시
+            document.getElementById('shop-btn').classList.toggle('hidden', !(gameState.stage % 5 === 0 && !gameState.isCustom));
         }
 
         function triggerEnding() {
@@ -7023,6 +7378,7 @@
             startStage(false);
         });
 
+        document.getElementById('shop-btn').addEventListener('click', openShop);
         document.getElementById('next-btn').addEventListener('click', () => {
             handleUserAction();
             if (gameState.isCustom) {
@@ -7231,6 +7587,7 @@
         RP_BGM_LIST.push({ label: '크레딧', name: 'credits', file: 'cradits_bgm.mp3' });
         RP_BGM_LIST.push({ label: '클리어', name: 'clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }) });
         RP_BGM_LIST.push({ label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM });
+        RP_BGM_LIST.push({ label: '아이템 샵', shop: true });
         RP_BGM_LIST.push({ label: '기타', name: 'guitar', file: 'rice_guitar.mp3' });
         RP_BGM_LIST.push({ label: '피아노', name: 'piano', data: () => ({ drum: 0, tracks: [
             { type: 'piano', vol: -10, notes: PIANO_1 },
@@ -7247,7 +7604,7 @@
 
         const RP_SFX_LIST = [
             { label: '안녕하세요', name: 'hello', el: helloAudio, play: () => rpPlayAudio(helloAudio) },
-            { label: 'six seven', name: 'six_seven', file: 'six seven!.mp3', play: () => rpPlayAudio(new Audio('six seven!.mp3')) },
+            { label: 'six seven', name: 'six_seven', file: voiceSrc('six'), play: () => rpPlayAudio(new Audio(voiceSrc('six'))) },
             { label: 'six seven 효과음', name: 'six_seven_sfx', play: () => playSynthSound('six_seven') },
             { label: '드럼', name: 'drum', len: DRUM_SEQ_LEN + 2, play: () => playDrumBeat() },
             { label: '맞는 소리', name: 'hit', file: '맞는 소리.mp3', play: () => playHitFile(1) },
@@ -7280,7 +7637,11 @@
             { label: 'six seven 15초 남음', name: 'six_seven_15s_left', file: 'six seven!(15s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(15s left).mp3')) },
             { label: 'six seven 10초 남음', name: 'six_seven_10s_left', file: 'six seven!(10s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(10s left).mp3')) },
             { label: 'six seven 5초 남음', name: 'six_seven_5s_left', file: 'six seven!(5s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(5s left).mp3')) },
-            { label: 'six seven 3초 남음', name: 'six_seven_3s_left', file: 'six seven!(3s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(3s left).mp3')) }
+            { label: 'six seven 3초 남음', name: 'six_seven_3s_left', file: 'six seven!(3s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(3s left).mp3')) },
+            { label: '밥좀그만!', name: 'rice_10', file: '밥좀그만!.mp3', play: () => rpPlayAudio(new Audio('밥좀그만!.mp3')) },
+            { label: '밥좀그만(쌀130개)', name: 'rice_130', file: '밥좀그만!(130rice).mp3', play: () => rpPlayAudio(new Audio('밥좀그만!(130rice).mp3')) },
+            { label: '밥좀그만(쌀150개)', name: 'rice_150', file: '밥좀그만!(150rice).mp3', play: () => rpPlayAudio(new Audio('밥좀그만!(150rice).mp3')) },
+            { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() }
         ];
 
         function rpPlayAudio(audio) {
@@ -7307,6 +7668,7 @@
 
         function stopPreview() {
             if (navigator.vibrate) navigator.vibrate(0);
+            stopShopMusic();
             if (toneSeqMode === 'preview') stopToneSequence();
             stopTitleMusic();
             if (previewAudio) {
@@ -7449,6 +7811,8 @@
                 initAudio();
                 if (entry.title) {
                     playTitleMusic();
+                } else if (entry.shop) {
+                    startShopMusic();
                 } else if (entry.giant) {
                     startGiantPreview();
                 } else if (entry.file) {
@@ -8486,6 +8850,23 @@
         document.getElementById('rice-prompt-btn').addEventListener('click', openPrompt);
 
         const stVib = document.getElementById('st-vib');
+        const stVoiceLang = document.getElementById('st-voice-lang');
+        stVoiceLang.value = voiceLang;
+        stVoiceLang.addEventListener('change', () => {
+            voiceLang = (stVoiceLang.value === 'ko' || stVoiceLang.value === 'en') ? stVoiceLang.value : 'auto';
+            try { localStorage.setItem(VOICE_LANG_KEY, voiceLang); } catch (e) {}
+            const helloWasPlaying = !helloAudio.paused;
+            helloAudio.src = voiceSrc('hello');
+            helloAudio.load();
+            const sixWasPlaying = !sixSevenAudio.paused;
+            const sixTime = sixSevenAudio.currentTime;
+            currentSixSevenSrc = '';
+            sixSevenAudio.src = voiceSrc('six');
+            sixSevenAudio.load();
+            if (sixWasPlaying) { sixSevenAudio.currentTime = sixTime; sixSevenAudio.play().catch(e => {}); }
+            gameoverAudio.src = voiceSrc('over');
+            gameoverAudio.load();
+        });
         const stEngine = document.getElementById('st-engine');
         stEngine.value = soundEngine;
         stEngine.addEventListener('change', () => {
@@ -8633,6 +9014,17 @@
             GL3D.canvas.id = 'gl3d';
             GL3D.canvas.setAttribute('aria-hidden', 'true');
             GL3D.canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:none;';
+            GL3D.canvas.addEventListener('webglcontextlost', (e) => {
+                e.preventDefault();
+                GL3D.lostCtx = true;
+                lastSoundError = 'WebGL 컨텍스트 손실(3D 화면이 멈춘 원인일 수 있음)';
+            }, false);
+            GL3D.canvas.addEventListener('webglcontextrestored', () => {
+                GL3D.lostCtx = false;
+                GL3D.texCache = {};
+                GL3D.levelKey = null;
+                lastSoundError = 'WebGL 컨텍스트 복구됨';
+            }, false);
             parent.appendChild(GL3D.canvas);
             GL3D.renderer = new T.WebGLRenderer({ canvas: GL3D.canvas, antialias: true });
             GL3D.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -8837,7 +9229,7 @@
 
         const ED_COLS = 120;
         const ED_ROWS = 14;
-        const ED_SYMBOLS = { coin: '🪙', golden: '67', blue: '67', fake: '🎁', camera: '📷', takeL: 'L', bomb: '💣' };
+        const ED_SYMBOLS = { coin: '🍚', golden: '67', blue: '67', fake: '🎁', camera: '📷', takeL: 'L', bomb: '💣' };
         const ED_SYMBOL_COLORS = { golden: '#fbbf24', blue: '#06b6d4' };
 
         const edOverlay = document.getElementById('ed-overlay');
