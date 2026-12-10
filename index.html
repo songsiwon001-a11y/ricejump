@@ -1077,15 +1077,27 @@
                 localStorage.setItem(RICE_ITEM_KEY, JSON.stringify(riceItems));
             } catch (e) {}
         }
-        function playRiceFile(name) {
+        // 파일 이름 후보를 순서대로 시도 (못 찾으면 다음 후보)
+        function playFirstAvailable(names) {
+            if (!names.length) return;
+            const a = new Audio(names[0]);
+            a.addEventListener('error', () => playFirstAvailable(names.slice(1)));
+            a.play().catch(() => {});
+        }
+        const RICE_FILES = {
+            10:  ['밥좀그만!.mp3'],
+            130: ['밥좀그만(130rice.mp3'],
+            150: ['밥좀그만!(150rice.mp3']
+        };
+        function playRiceFile(key) {
             if (!soundEnabled) return;
-            try { new Audio(name).play().catch(() => {}); } catch (e) {}
+            playFirstAvailable(RICE_FILES[key]);
         }
         // 쌀 소리: 10개 '밥좀그만!' 한 번, 130개 '(130rice)' 한 번, 150개 이상이면 먹을 때마다 '(150rice)', 그 밖은 띠리링
         function playRiceSound(n) {
-            if (n === 10) playRiceFile('밥좀그만!.mp3');
-            else if (n === 130) playRiceFile('밥좀그만!(130rice).mp3');
-            else if (n >= 150) playRiceFile('밥좀그만!(150rice).mp3');
+            if (n === 10) playRiceFile(10);
+            else if (n === 130) playRiceFile(130);
+            else if (n >= 150) playRiceFile(150);
             else playSynthSound('item_get');
         }
         function addRice() {
@@ -7638,9 +7650,9 @@
             { label: 'six seven 10초 남음', name: 'six_seven_10s_left', file: 'six seven!(10s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(10s left).mp3')) },
             { label: 'six seven 5초 남음', name: 'six_seven_5s_left', file: 'six seven!(5s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(5s left).mp3')) },
             { label: 'six seven 3초 남음', name: 'six_seven_3s_left', file: 'six seven!(3s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(3s left).mp3')) },
-            { label: '밥좀그만!', name: 'rice_10', file: '밥좀그만!.mp3', play: () => rpPlayAudio(new Audio('밥좀그만!.mp3')) },
-            { label: '밥좀그만(쌀130개)', name: 'rice_130', file: '밥좀그만!(130rice).mp3', play: () => rpPlayAudio(new Audio('밥좀그만!(130rice).mp3')) },
-            { label: '밥좀그만(쌀150개)', name: 'rice_150', file: '밥좀그만!(150rice).mp3', play: () => rpPlayAudio(new Audio('밥좀그만!(150rice).mp3')) },
+            { label: '밥좀그만!', name: 'rice_10', saveAs: 'stop_eating_rice', file: '밥좀그만!.mp3', play: () => playRiceFile(10) },
+            { label: '밥좀그만(쌀130개)', name: 'rice_130', saveAs: 'stop_eating_rice130rice', file: '밥좀그만(130rice.mp3', play: () => playRiceFile(130) },
+            { label: '밥좀그만(쌀150개)', name: 'rice_150', saveAs: 'stop_eating_rice150rice', file: '밥좀그만!(150rice.mp3', play: () => playRiceFile(150) },
             { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() }
         ];
 
@@ -8632,7 +8644,7 @@
 
         function sfxOptions(entry) {
             if (entry.file) return [
-                { label: 'mp3로 저장', file: entry.name + '.mp3', make: dlRawFile(entry.file) }
+                { label: 'mp3로 저장', file: (entry.saveAs || entry.name) + '.mp3', make: dlRawFile(entry.file) }
             ];
             if (entry.el) return [
                 { label: 'mp3로 저장', file: entry.name + '.mp3', make: dlRawFile(entry.el.currentSrc || entry.el.src) }
