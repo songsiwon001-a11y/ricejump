@@ -1380,6 +1380,177 @@
             if (e.key === 'n' || e.key === 'N') throwNuke();
         });
 
+        // ===== 크레딧 BGM: cradits_bgm.mid 음표를 엔진별 악기로 재생 =====
+        // 트랙 0: 비브라폰, 1: 오르골, 2: 피아노  /  [시작 틱, 길이 틱, MIDI 음높이, 트랙]
+        const CREDITS_TICK_SEC = 500000 / 480 / 1000000;   // 120 BPM, 480 ticks/beat
+        const CREDITS_LOOP_TICKS = 79776;
+        const CREDITS_NOTES = [[0,144,65,0],[144,144,67,0],[288,288,70,0],[288,288,46,2],[576,288,65,0],[576,288,46,2],[864,288,70,0],[864,288,46,2],[1152,288,74,0],[1152,288,46,2],[1440,288,72,0],[1440,288,45,2],[1728,144,65,0],[1728,288,45,2],[1872,144,69,0],[2016,288,72,0],[2016,288,45,2],[2304,288,75,0],[2304,288,45,2],[2592,288,74,0],[2592,288,43,2],[2880,144,67,0],[2880,288,43,2],[3024,144,70,0],[3168,144,75,0],[3168,288,43,2],[3312,144,74,0],[3456,144,72,0],[3456,288,43,2],[3600,144,70,0],[3744,864,77,0],[3744,288,41,2],[4032,288,41,2],[4320,288,41,2],[4608,144,74,0],[4608,288,41,2],[4752,144,77,0],[4896,288,79,0],[4896,288,39,2],[5184,144,75,0],[5184,288,39,2],[5328,144,74,0],[5472,288,72,0],[5472,288,39,2],[5760,288,75,0],[5760,288,39,2],[6048,144,74,0],[6048,288,38,2],[6192,144,70,0],[6336,144,82,0],[6336,288,38,2],[6480,144,79,0],[6624,288,77,0],[6624,288,38,2],[6912,288,74,0],[6912,288,38,2],[7200,144,72,0],[7200,288,36,2],[7344,144,67,0],[7488,144,79,0],[7488,288,36,2],[7632,144,77,0],[7776,288,76,0],[7776,288,36,2],[8064,288,79,0],[8064,288,36,2],[8352,864,77,0],[8352,288,41,2],[8640,288,41,2],[8928,288,41,2],[9216,144,65,0],[9216,288,41,2],[9360,144,67,0],[9504,288,70,0],[9504,288,46,2],[9792,288,65,0],[9792,288,46,2],[10080,288,70,0],[10080,288,46,2],[10368,288,74,0],[10368,288,46,2],[10656,288,72,0],[10656,288,45,2],[10944,144,65,0],[10944,288,45,2],[11088,144,69,0],[11232,288,72,0],[11232,288,45,2],[11520,288,75,0],[11520,288,45,2],[11808,288,74,0],[11808,288,43,2],[12096,144,67,0],[12096,288,43,2],[12240,144,70,0],[12384,144,75,0],[12384,288,43,2],[12528,144,74,0],[12672,144,72,0],[12672,288,43,2],[12816,144,70,0],[12960,864,77,0],[12960,288,41,2],[13248,288,41,2],[13536,288,41,2],[13824,144,74,0],[13824,288,41,2],[13968,144,77,0],[14112,144,79,0],[14112,288,39,2],[14256,144,75,0],[14400,144,79,0],[14400,288,39,2],[14544,144,81,0],[14688,288,82,0],[14688,288,39,2],[14976,288,79,0],[14976,288,39,2],[15264,144,77,0],[15264,288,38,2],[15408,144,76,0],[15552,144,77,0],[15552,288,38,2],[15696,144,79,0],[15840,288,77,0],[15840,288,38,2],[16128,288,74,0],[16128,288,38,2],[16416,144,72,0],[16416,288,36,2],[16560,144,67,0],[16704,144,77,0],[16704,288,36,2],[16848,144,79,0],[16992,288,77,0],[16992,288,41,2],[17280,288,72,0],[17280,288,41,2],[17568,864,70,0],[17568,288,46,2],[17856,288,46,2],[18144,288,46,2],[18432,144,65,0],[18432,288,46,2],[18576,144,67,0],[18720,288,70,0],[18720,288,62,1],[18720,288,46,2],[19008,288,65,0],[19008,288,58,1],[19008,288,46,2],[19296,288,70,0],[19296,288,62,1],[19296,288,46,2],[19584,288,74,0],[19584,288,65,1],[19584,288,46,2],[19872,288,72,0],[19872,288,63,1],[19872,288,45,2],[20160,144,65,0],[20160,288,60,1],[20160,288,45,2],[20304,144,69,0],[20448,288,72,0],[20448,288,63,1],[20448,288,45,2],[20736,288,75,0],[20736,288,65,1],[20736,288,45,2],[21024,288,74,0],[21024,288,62,1],[21024,288,43,2],[21312,144,67,0],[21312,288,62,1],[21312,288,43,2],[21456,144,70,0],[21600,144,75,0],[21600,288,58,1],[21600,288,43,2],[21744,144,74,0],[21888,144,72,0],[21888,288,62,1],[21888,288,43,2],[22032,144,70,0],[22176,864,77,0],[22176,864,65,1],[22176,288,41,2],[22464,288,41,2],[22752,288,41,2],[23040,144,74,0],[23040,288,65,1],[23040,288,41,2],[23184,144,77,0],[23328,288,79,0],[23328,288,67,1],[23328,288,39,2],[23616,144,75,0],[23616,288,63,1],[23616,288,39,2],[23760,144,74,0],[23904,288,72,0],[23904,288,63,1],[23904,288,39,2],[24192,288,75,0],[24192,288,67,1],[24192,288,39,2],[24480,144,74,0],[24480,288,65,1],[24480,288,38,2],[24624,144,70,0],[24768,144,82,0],[24768,288,65,1],[24768,288,38,2],[24912,144,79,0],[25056,288,77,0],[25056,288,62,1],[25056,288,38,2],[25344,288,74,0],[25344,288,65,1],[25344,288,38,2],[25632,144,72,0],[25632,288,64,1],[25632,288,36,2],[25776,144,67,0],[25920,144,79,0],[25920,288,64,1],[25920,288,36,2],[26064,144,77,0],[26208,288,76,0],[26208,288,67,1],[26208,288,36,2],[26496,288,79,0],[26496,288,70,1],[26496,288,36,2],[26784,864,77,0],[26784,864,69,1],[26784,288,41,2],[27072,288,41,2],[27360,288,41,2],[27648,144,65,0],[27648,288,41,2],[27792,144,67,0],[27936,288,70,0],[27936,288,62,1],[27936,288,46,2],[28224,288,65,0],[28224,288,58,1],[28224,288,46,2],[28512,288,70,0],[28512,288,62,1],[28512,288,46,2],[28800,288,74,0],[28800,288,65,1],[28800,288,46,2],[29088,288,72,0],[29088,288,63,1],[29088,288,45,2],[29376,144,65,0],[29376,288,60,1],[29376,288,45,2],[29520,144,69,0],[29664,288,72,0],[29664,288,63,1],[29664,288,45,2],[29952,288,75,0],[29952,288,65,1],[29952,288,45,2],[30240,288,74,0],[30240,576,62,1],[30240,288,43,2],[30528,144,67,0],[30528,288,43,2],[30672,144,70,0],[30816,144,75,0],[30816,288,58,1],[30816,288,43,2],[30960,144,74,0],[31104,144,72,0],[31104,288,62,1],[31104,288,43,2],[31248,144,70,0],[31392,864,77,0],[31392,864,65,1],[31392,288,41,2],[31680,288,41,2],[31968,288,41,2],[32256,144,74,0],[32256,288,65,1],[32256,288,41,2],[32400,144,77,0],[32544,144,79,0],[32544,288,67,1],[32544,288,39,2],[32688,144,75,0],[32832,144,79,0],[32832,144,67,1],[32832,288,39,2],[32976,144,81,0],[32976,144,69,1],[33120,288,82,0],[33120,288,70,1],[33120,288,39,2],[33408,288,79,0],[33408,288,67,1],[33408,288,39,2],[33696,144,77,0],[33696,288,65,1],[33696,288,38,2],[33840,144,76,0],[33984,144,77,0],[33984,144,65,1],[33984,288,38,2],[34128,144,79,0],[34128,144,67,1],[34272,288,77,0],[34272,288,65,1],[34272,288,38,2],[34560,288,74,0],[34560,288,62,1],[34560,288,38,2],[34848,144,72,0],[34848,144,60,1],[34848,288,36,2],[34992,144,67,0],[34992,144,63,1],[35136,144,77,0],[35136,144,65,1],[35136,288,36,2],[35280,144,79,0],[35280,144,67,1],[35424,288,77,0],[35424,288,65,1],[35424,288,41,2],[35712,288,72,0],[35712,288,60,1],[35712,288,41,2],[36000,864,70,0],[36000,864,58,1],[36000,288,46,2],[36288,288,46,2],[36576,288,46,2],[36864,144,70,0],[36864,288,46,2],[37008,144,69,0],[37152,864,67,0],[37152,288,51,2],[37440,144,51,2],[37584,144,51,2],[37728,288,51,2],[38016,288,65,0],[38016,144,51,2],[38160,144,51,2],[38304,576,63,0],[38304,288,51,2],[38592,144,51,2],[38736,144,51,2],[39168,288,63,0],[39168,144,51,2],[39312,144,51,2],[39456,288,62,0],[39456,288,46,2],[39744,288,63,0],[39744,144,46,2],[39888,144,46,2],[40032,288,62,0],[40032,288,46,2],[40320,288,60,0],[40320,144,46,2],[40464,144,46,2],[40608,576,58,0],[40608,288,46,2],[40896,144,46,2],[41040,144,46,2],[41184,576,65,0],[41184,288,46,2],[41472,144,46,2],[41616,144,46,2],[41760,576,60,0],[41760,288,53,2],[42048,144,53,2],[42192,144,53,2],[42336,288,69,0],[42336,288,53,2],[42624,288,67,0],[42624,144,53,2],[42768,144,53,2],[42912,288,65,0],[42912,288,53,2],[43200,288,67,0],[43200,144,53,2],[43344,144,53,2],[43488,288,65,0],[43488,288,53,2],[43776,288,63,0],[43776,144,53,2],[43920,144,53,2],[44064,288,62,0],[44064,288,46,2],[44352,288,61,0],[44352,144,46,2],[44496,144,46,2],[44640,288,62,0],[44640,288,46,2],[44928,288,63,0],[44928,144,46,2],[45072,144,46,2],[45216,576,62,0],[45216,288,46,2],[45504,144,46,2],[45648,144,46,2],[45792,288,58,0],[45792,288,46,2],[46080,288,58,0],[46080,144,46,2],[46224,144,46,2],[46368,864,66,0],[46368,288,51,2],[46656,144,51,2],[46800,144,51,2],[46944,288,51,2],[47232,288,65,0],[47232,144,51,2],[47376,144,51,2],[47520,576,63,0],[47520,288,51,2],[47808,144,51,2],[47952,144,51,2],[48096,288,70,0],[48096,288,51,2],[48384,288,72,0],[48384,144,51,2],[48528,144,51,2],[48672,288,74,0],[48672,288,46,2],[48960,288,73,0],[48960,144,46,2],[49104,144,46,2],[49248,288,74,0],[49248,288,46,2],[49536,288,75,0],[49536,144,46,2],[49680,144,46,2],[49824,576,74,0],[49824,288,46,2],[50112,144,46,2],[50256,144,46,2],[50400,288,70,0],[50400,288,46,2],[50688,288,71,0],[50688,144,46,2],[50832,144,46,2],[50976,576,72,0],[50976,288,48,2],[51264,144,48,2],[51408,144,48,2],[51552,288,67,0],[51552,288,48,2],[51840,288,74,0],[51840,144,48,2],[51984,144,48,2],[52128,288,72,0],[52128,288,48,2],[52416,288,70,0],[52416,144,48,2],[52560,144,48,2],[52704,288,69,0],[52704,288,48,2],[52992,288,79,0],[52992,144,48,2],[53136,144,48,2],[53280,2016,77,0],[53280,288,53,2],[53568,144,53,2],[53712,144,53,2],[53856,288,53,2],[54144,144,53,2],[54288,144,53,2],[54432,288,53,2],[54720,144,53,2],[54864,144,53,2],[55008,288,53,2],[55296,144,65,0],[55296,144,53,2],[55440,144,67,0],[55440,144,53,2],[55584,288,70,0],[55584,288,62,1],[55584,288,46,2],[55872,288,65,0],[55872,288,58,1],[55872,288,46,2],[56160,288,70,0],[56160,288,62,1],[56160,288,46,2],[56448,288,74,0],[56448,288,65,1],[56448,288,46,2],[56736,288,72,0],[56736,288,63,1],[56736,288,45,2],[57024,144,65,0],[57024,288,60,1],[57024,288,45,2],[57168,144,69,0],[57312,288,72,0],[57312,288,63,1],[57312,288,45,2],[57600,288,75,0],[57600,288,65,1],[57600,288,45,2],[57888,288,74,0],[57888,288,62,1],[57888,288,43,2],[58176,144,67,0],[58176,288,62,1],[58176,288,43,2],[58320,144,70,0],[58464,144,75,0],[58464,288,58,1],[58464,288,43,2],[58608,144,74,0],[58752,144,72,0],[58752,288,62,1],[58752,288,43,2],[58896,144,70,0],[59040,864,77,0],[59040,864,65,1],[59040,288,41,2],[59328,288,41,2],[59616,288,41,2],[59904,144,74,0],[59904,288,65,1],[59904,288,41,2],[60048,144,77,0],[60192,288,79,0],[60192,288,67,1],[60192,288,39,2],[60480,144,75,0],[60480,288,63,1],[60480,288,39,2],[60624,144,74,0],[60768,288,72,0],[60768,288,63,1],[60768,288,39,2],[61056,288,75,0],[61056,288,67,1],[61056,288,39,2],[61344,144,74,0],[61344,288,65,1],[61344,288,38,2],[61488,144,70,0],[61632,144,82,0],[61632,288,65,1],[61632,288,38,2],[61776,144,79,0],[61920,288,77,0],[61920,288,62,1],[61920,288,38,2],[62208,288,74,0],[62208,288,65,1],[62208,288,38,2],[62496,144,72,0],[62496,288,64,1],[62496,288,36,2],[62640,144,67,0],[62784,144,79,0],[62784,288,64,1],[62784,288,36,2],[62928,144,77,0],[63072,288,76,0],[63072,288,67,1],[63072,288,36,2],[63360,288,79,0],[63360,288,70,1],[63360,288,36,2],[63648,864,77,0],[63648,864,69,1],[63648,288,41,2],[63936,288,41,2],[64224,288,41,2],[64512,144,65,0],[64512,288,41,2],[64656,144,67,0],[64800,288,70,0],[64800,288,62,1],[64800,288,46,2],[65088,288,65,0],[65088,288,58,1],[65088,288,46,2],[65376,288,70,0],[65376,288,62,1],[65376,288,46,2],[65664,288,74,0],[65664,288,65,1],[65664,288,46,2],[65952,288,72,0],[65952,288,63,1],[65952,288,45,2],[66240,144,65,0],[66240,288,60,1],[66240,288,45,2],[66384,144,69,0],[66528,288,72,0],[66528,288,63,1],[66528,288,45,2],[66816,288,75,0],[66816,288,65,1],[66816,288,45,2],[67104,288,74,0],[67104,576,62,1],[67104,288,43,2],[67392,144,67,0],[67392,288,43,2],[67536,144,70,0],[67680,144,75,0],[67680,288,58,1],[67680,288,43,2],[67824,144,74,0],[67968,144,72,0],[67968,288,62,1],[67968,288,43,2],[68112,144,70,0],[68256,864,77,0],[68256,864,65,1],[68256,288,41,2],[68544,288,41,2],[68832,288,41,2],[69120,144,74,0],[69120,288,65,1],[69120,288,41,2],[69264,144,77,0],[69408,144,79,0],[69408,288,67,1],[69408,288,39,2],[69552,144,75,0],[69696,144,79,0],[69696,144,67,1],[69696,288,39,2],[69840,144,81,0],[69840,144,69,1],[69984,288,82,0],[69984,288,70,1],[69984,288,39,2],[70272,288,79,0],[70272,288,67,1],[70272,288,39,2],[70560,144,77,0],[70560,288,65,1],[70560,288,38,2],[70704,144,76,0],[70848,144,77,0],[70848,144,65,1],[70848,288,38,2],[70992,144,79,0],[70992,144,67,1],[71136,288,77,0],[71136,288,65,1],[71136,288,38,2],[71424,288,74,0],[71424,288,62,1],[71424,288,38,2],[71712,144,72,0],[71712,144,60,1],[71712,288,36,2],[71856,144,67,0],[71856,144,63,1],[72000,144,77,0],[72000,144,65,1],[72000,288,36,2],[72144,144,79,0],[72144,144,67,1],[72288,288,77,0],[72288,288,65,1],[72288,288,41,2],[72576,288,72,0],[72576,288,60,1],[72576,288,41,2],[72864,864,70,0],[72864,864,58,1],[72864,288,46,2],[73152,288,46,2],[73440,288,46,2],[73728,144,70,1],[73728,288,46,2],[73872,144,69,1],[74016,192,67,1],[74016,384,39,2],[74208,192,63,1],[74400,192,67,1],[74400,384,39,2],[74592,192,69,1],[74784,384,70,1],[74784,384,39,2],[75168,384,67,1],[75168,384,39,2],[75552,192,65,1],[75552,384,38,2],[75744,192,64,1],[75936,192,65,1],[75936,384,38,2],[76128,192,67,1],[76320,384,65,1],[76320,384,38,2],[76704,384,62,1],[76704,384,38,2],[77088,192,60,1],[77088,384,36,2],[77280,192,55,1],[77472,192,65,1],[77472,384,36,2],[77664,192,67,1],[77856,384,65,1],[77856,384,41,2],[78240,384,60,1],[78240,384,41,2],[78624,384,58,1],[78624,768,34,2],[79008,384,41,1],[79392,384,46,1]];
+        const CREDITS_MID_B64 = "TVRoZAAAAAYAAQAEAeBNVHJrAAAAGwD/AwxLa3V0dSBFbmRpbmcA/1EDB6EgAP8vAE1UcmsAAAoGAP8DB3ZvY2FsIDEAwAsAkEFagRCAQQAAkENagRCAQwAAkEZagiCARgAAkEFagiCAQQAAkEZagiCARgAAkEpagiCASgAAkEhagiCASAAAkEFagRCAQQAAkEVagRCARQAAkEhagiCASAAAkEtagiCASwAAkEpagiCASgAAkENagRCAQwAAkEZagRCARgAAkEtagRCASwAAkEpagRCASgAAkEhagRCASAAAkEZagRCARgAAkE1ahmCATQAAkEpagRCASgAAkE1agRCATQAAkE9agiCATwAAkEtagRCASwAAkEpagRCASgAAkEhagiCASAAAkEtagiCASwAAkEpagRCASgAAkEZagRCARgAAkFJagRCAUgAAkE9agRCATwAAkE1agiCATQAAkEpagiCASgAAkEhagRCASAAAkENagRCAQwAAkE9agRCATwAAkE1agRCATQAAkExagiCATAAAkE9agiCATwAAkE1ahmCATQAAkEFagRCAQQAAkENagRCAQwAAkEZagiCARgAAkEFagiCAQQAAkEZagiCARgAAkEpagiCASgAAkEhagiCASAAAkEFagRCAQQAAkEVagRCARQAAkEhagiCASAAAkEtagiCASwAAkEpagiCASgAAkENagRCAQwAAkEZagRCARgAAkEtagRCASwAAkEpagRCASgAAkEhagRCASAAAkEZagRCARgAAkE1ahmCATQAAkEpagRCASgAAkE1agRCATQAAkE9agRCATwAAkEtagRCASwAAkE9agRCATwAAkFFagRCAUQAAkFJagiCAUgAAkE9agiCATwAAkE1agRCATQAAkExagRCATAAAkE1agRCATQAAkE9agRCATwAAkE1agiCATQAAkEpagiCASgAAkEhagRCASAAAkENagRCAQwAAkE1agRCATQAAkE9agRCATwAAkE1agiCATQAAkEhagiCASAAAkEZahmCARgAAkEFagRCAQQAAkENagRCAQwAAkEZagiCARgAAkEFagiCAQQAAkEZagiCARgAAkEpagiCASgAAkEhagiCASAAAkEFagRCAQQAAkEVagRCARQAAkEhagiCASAAAkEtagiCASwAAkEpagiCASgAAkENagRCAQwAAkEZagRCARgAAkEtagRCASwAAkEpagRCASgAAkEhagRCASAAAkEZagRCARgAAkE1ahmCATQAAkEpagRCASgAAkE1agRCATQAAkE9agiCATwAAkEtagRCASwAAkEpagRCASgAAkEhagiCASAAAkEtagiCASwAAkEpagRCASgAAkEZagRCARgAAkFJagRCAUgAAkE9agRCATwAAkE1agiCATQAAkEpagiCASgAAkEhagRCASAAAkENagRCAQwAAkE9agRCATwAAkE1agRCATQAAkExagiCATAAAkE9agiCATwAAkE1ahmCATQAAkEFagRCAQQAAkENagRCAQwAAkEZagiCARgAAkEFagiCAQQAAkEZagiCARgAAkEpagiCASgAAkEhagiCASAAAkEFagRCAQQAAkEVagRCARQAAkEhagiCASAAAkEtagiCASwAAkEpagiCASgAAkENagRCAQwAAkEZagRCARgAAkEtagRCASwAAkEpagRCASgAAkEhagRCASAAAkEZagRCARgAAkE1ahmCATQAAkEpagRCASgAAkE1agRCATQAAkE9agRCATwAAkEtagRCASwAAkE9agRCATwAAkFFagRCAUQAAkFJagiCAUgAAkE9agiCATwAAkE1agRCATQAAkExagRCATAAAkE1agRCATQAAkE9agRCATwAAkE1agiCATQAAkEpagiCASgAAkEhagRCASAAAkENagRCAQwAAkE1agRCATQAAkE9agRCATwAAkE1agiCATQAAkEhagiCASAAAkEZahmCARgAAkEZagRCARgAAkEVagRCARQAAkENahmCAQwAAkEFagiCAQQAAkD9ahECAPwCCIJA/WoIggD8AAJA+WoIggD4AAJA/WoIggD8AAJA+WoIggD4AAJA8WoIggDwAAJA6WoRAgDoAAJBBWoRAgEEAAJA8WoRAgDwAAJBFWoIggEUAAJBDWoIggEMAAJBBWoIggEEAAJBDWoIggEMAAJBBWoIggEEAAJA/WoIggD8AAJA+WoIggD4AAJA9WoIggD0AAJA+WoIggD4AAJA/WoIggD8AAJA+WoRAgD4AAJA6WoIggDoAAJA6WoIggDoAAJBCWoZggEIAAJBBWoIggEEAAJA/WoRAgD8AAJBGWoIggEYAAJBIWoIggEgAAJBKWoIggEoAAJBJWoIggEkAAJBKWoIggEoAAJBLWoIggEsAAJBKWoRAgEoAAJBGWoIggEYAAJBHWoIggEcAAJBIWoRAgEgAAJBDWoIggEMAAJBKWoIggEoAAJBIWoIggEgAAJBGWoIggEYAAJBFWoIggEUAAJBPWoIggE8AAJBNWo9ggE0AAJBBWoEQgEEAAJBDWoEQgEMAAJBGWoIggEYAAJBBWoIggEEAAJBGWoIggEYAAJBKWoIggEoAAJBIWoIggEgAAJBBWoEQgEEAAJBFWoEQgEUAAJBIWoIggEgAAJBLWoIggEsAAJBKWoIggEoAAJBDWoEQgEMAAJBGWoEQgEYAAJBLWoEQgEsAAJBKWoEQgEoAAJBIWoEQgEgAAJBGWoEQgEYAAJBNWoZggE0AAJBKWoEQgEoAAJBNWoEQgE0AAJBPWoIggE8AAJBLWoEQgEsAAJBKWoEQgEoAAJBIWoIggEgAAJBLWoIggEsAAJBKWoEQgEoAAJBGWoEQgEYAAJBSWoEQgFIAAJBPWoEQgE8AAJBNWoIggE0AAJBKWoIggEoAAJBIWoEQgEgAAJBDWoEQgEMAAJBPWoEQgE8AAJBNWoEQgE0AAJBMWoIggEwAAJBPWoIggE8AAJBNWoZggE0AAJBBWoEQgEEAAJBDWoEQgEMAAJBGWoIggEYAAJBBWoIggEEAAJBGWoIggEYAAJBKWoIggEoAAJBIWoIggEgAAJBBWoEQgEEAAJBFWoEQgEUAAJBIWoIggEgAAJBLWoIggEsAAJBKWoIggEoAAJBDWoEQgEMAAJBGWoEQgEYAAJBLWoEQgEsAAJBKWoEQgEoAAJBIWoEQgEgAAJBGWoEQgEYAAJBNWoZggE0AAJBKWoEQgEoAAJBNWoEQgE0AAJBPWoEQgE8AAJBLWoEQgEsAAJBPWoEQgE8AAJBRWoEQgFEAAJBSWoIggFIAAJBPWoIggE8AAJBNWoEQgE0AAJBMWoEQgEwAAJBNWoEQgE0AAJBPWoEQgE8AAJBNWoIggE0AAJBKWoIggEoAAJBIWoEQgEgAAJBDWoEQgEMAAJBNWoEQgE0AAJBPWoEQgE8AAJBNWoIggE0AAJBIWoIggEgAAJBGWoZggEYAAP8vAE1UcmsAAATpAP8DB3ZvY2FsIDIAwQqBkiCRPlqCIIE+AACROlqCIIE6AACRPlqCIIE+AACRQVqCIIFBAACRP1qCIIE/AACRPFqCIIE8AACRP1qCIIE/AACRQVqCIIFBAACRPlqCIIE+AACRPlqCIIE+AACROlqCIIE6AACRPlqCIIE+AACRQVqGYIFBAACRQVqCIIFBAACRQ1qCIIFDAACRP1qCIIE/AACRP1qCIIE/AACRQ1qCIIFDAACRQVqCIIFBAACRQVqCIIFBAACRPlqCIIE+AACRQVqCIIFBAACRQFqCIIFAAACRQFqCIIFAAACRQ1qCIIFDAACRRlqCIIFGAACRRVqGYIFFAIIgkT5agiCBPgAAkTpagiCBOgAAkT5agiCBPgAAkUFagiCBQQAAkT9agiCBPwAAkTxagiCBPAAAkT9agiCBPwAAkUFagiCBQQAAkT5ahECBPgAAkTpagiCBOgAAkT5agiCBPgAAkUFahmCBQQAAkUFagiCBQQAAkUNagiCBQwAAkUNagRCBQwAAkUVagRCBRQAAkUZagiCBRgAAkUNagiCBQwAAkUFagiCBQQAAkUFagRCBQQAAkUNagRCBQwAAkUFagiCBQQAAkT5agiCBPgAAkTxagRCBPAAAkT9agRCBPwAAkUFagRCBQQAAkUNagRCBQwAAkUFagiCBQQAAkTxagiCBPAAAkTpahmCBOgCBkiCRPlqCIIE+AACROlqCIIE6AACRPlqCIIE+AACRQVqCIIFBAACRP1qCIIE/AACRPFqCIIE8AACRP1qCIIE/AACRQVqCIIFBAACRPlqCIIE+AACRPlqCIIE+AACROlqCIIE6AACRPlqCIIE+AACRQVqGYIFBAACRQVqCIIFBAACRQ1qCIIFDAACRP1qCIIE/AACRP1qCIIE/AACRQ1qCIIFDAACRQVqCIIFBAACRQVqCIIFBAACRPlqCIIE+AACRQVqCIIFBAACRQFqCIIFAAACRQFqCIIFAAACRQ1qCIIFDAACRRlqCIIFGAACRRVqGYIFFAIIgkT5agiCBPgAAkTpagiCBOgAAkT5agiCBPgAAkUFagiCBQQAAkT9agiCBPwAAkTxagiCBPAAAkT9agiCBPwAAkUFagiCBQQAAkT5ahECBPgAAkTpagiCBOgAAkT5agiCBPgAAkUFahmCBQQAAkUFagiCBQQAAkUNagiCBQwAAkUNagRCBQwAAkUVagRCBRQAAkUZagiCBRgAAkUNagiCBQwAAkUFagiCBQQAAkUFagRCBQQAAkUNagRCBQwAAkUFagiCBQQAAkT5agiCBPgAAkTxagRCBPAAAkT9agRCBPwAAkUFagRCBQQAAkUNagRCBQwAAkUFagiCBQQAAkTxagiCBPAAAkTpahmCBOgAAkUZagRCBRgAAkUVagRCBRQAAkUNagUCBQwAAkT9agUCBPwAAkUNagUCBQwAAkUVagUCBRQAAkUZagwCBRgAAkUNagwCBQwAAkUFagUCBQQAAkUBagUCBQAAAkUFagUCBQQAAkUNagUCBQwAAkUFagwCBQQAAkT5agwCBPgAAkTxagUCBPAAAkTdagUCBNwAAkUFagUCBQQAAkUNagUCBQwAAkUFagwCBQQAAkTxagwCBPAAAkTpagwCBOgAAkSlagwCBKQAAkS5agwCBLgAA/y8ATVRyawAACqAA/wMHdm9jYWwgMwDCAIIgki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiRagiCCJAAAkiRagiCCJAAAkiRagiCCJAAAkiRagiCCJAAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiRagiCCJAAAkiRagiCCJAAAkilagiCCKQAAkilagiCCKQAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiRagiCCJAAAkiRagiCCJAAAkiRagiCCJAAAkiRagiCCJAAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAki1agiCCLQAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkitagiCCKwAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkilagiCCKQAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkidagiCCJwAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiZagiCCJgAAkiRagiCCJAAAkiRagiCCJAAAkilagiCCKQAAkilagiCCKQAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAki5agiCCLgAAkjNagiCCMwAAkjNagRCCMwAAkjNagRCCMwAAkjNagiCCMwAAkjNagRCCMwAAkjNagRCCMwAAkjNagiCCMwAAkjNagRCCMwAAkjNagRCCMwCCIJIzWoEQgjMAAJIzWoEQgjMAAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIzWoIggjMAAJIzWoEQgjMAAJIzWoEQgjMAAJIzWoIggjMAAJIzWoEQgjMAAJIzWoEQgjMAAJIzWoIggjMAAJIzWoEQgjMAAJIzWoEQgjMAAJIzWoIggjMAAJIzWoEQgjMAAJIzWoEQgjMAAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIuWoIggi4AAJIuWoEQgi4AAJIuWoEQgi4AAJIwWoIggjAAAJIwWoEQgjAAAJIwWoEQgjAAAJIwWoIggjAAAJIwWoEQgjAAAJIwWoEQgjAAAJIwWoIggjAAAJIwWoEQgjAAAJIwWoEQgjAAAJIwWoIggjAAAJIwWoEQgjAAAJIwWoEQgjAAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJI1WoIggjUAAJI1WoEQgjUAAJI1WoEQgjUAAJIuWoIggi4AAJIuWoIggi4AAJIuWoIggi4AAJIuWoIggi4AAJItWoIggi0AAJItWoIggi0AAJItWoIggi0AAJItWoIggi0AAJIrWoIggisAAJIrWoIggisAAJIrWoIggisAAJIrWoIggisAAJIpWoIggikAAJIpWoIggikAAJIpWoIggikAAJIpWoIggikAAJInWoIggicAAJInWoIggicAAJInWoIggicAAJInWoIggicAAJImWoIggiYAAJImWoIggiYAAJImWoIggiYAAJImWoIggiYAAJIkWoIggiQAAJIkWoIggiQAAJIkWoIggiQAAJIkWoIggiQAAJIpWoIggikAAJIpWoIggikAAJIpWoIggikAAJIpWoIggikAAJIuWoIggi4AAJIuWoIggi4AAJIuWoIggi4AAJIuWoIggi4AAJItWoIggi0AAJItWoIggi0AAJItWoIggi0AAJItWoIggi0AAJIrWoIggisAAJIrWoIggisAAJIrWoIggisAAJIrWoIggisAAJIpWoIggikAAJIpWoIggikAAJIpWoIggikAAJIpWoIggikAAJInWoIggicAAJInWoIggicAAJInWoIggicAAJInWoIggicAAJImWoIggiYAAJImWoIggiYAAJImWoIggiYAAJImWoIggiYAAJIkWoIggiQAAJIkWoIggiQAAJIpWoIggikAAJIpWoIggikAAJIuWoIggi4AAJIuWoIggi4AAJIuWoIggi4AAJIuWoIggi4AAJInWoMAgicAAJInWoMAgicAAJInWoMAgicAAJInWoMAgicAAJImWoMAgiYAAJImWoMAgiYAAJImWoMAgiYAAJImWoMAgiYAAJIkWoMAgiQAAJIkWoMAgiQAAJIpWoMAgikAAJIpWoMAgikAAJIiWoYAgiIAAP8vAA==";
+        let creditsPlay = null;
+
+        function creditsMidBlob() {
+            const bin = atob(CREDITS_MID_B64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: 'audio/midi' });
+        }
+
+        function creditsSchedule(e, t, state) {
+            if (soundEngine === 'tone') {
+                // 브라우저 기본: 비브라폰=사인파, 오르골=세모파, 피아노=네모파
+                const o = audioCtx.createOscillator();
+                o.type = ['sine', 'triangle', 'square'][e.tr];
+                o.frequency.setValueAtTime(e.hz, t);
+                const g = audioCtx.createGain();
+                g.gain.setValueAtTime(0.1, t);
+                g.gain.setValueAtTime(0.1, t + e.d * 0.8);
+                g.gain.linearRampToValueAtTime(0.0001, t + e.d);
+                o.connect(g); g.connect(masterGain);
+                o.start(t); o.stop(t + e.d + 0.05);
+                state.nodes.push(o);
+            } else {
+                // 자체 개발: 비브라폰·오르골=벨, 피아노=피아노
+                // 레트로: 비브라폰=square, 오르골=펄스25(bell 키), 피아노=세모파(srjs 키)
+                const key = soundEngine === 'retro' ? ['square', 'bell', 'srjs'][e.tr] : (e.tr === 2 ? 'piano' : 'bell');
+                const src = sfPlayKey(key, SF_FILES[key].base, [[e.hz, 0]], t, e.d, 0.5, null);
+                if (src) state.nodes.push(src);
+            }
+        }
+
+        function startCreditsMusic() {
+            stopCreditsMusic();
+            if (!audioCtx || !masterGain) { try { initAudio(); } catch (e) {} }
+            if (!audioCtx || !masterGain) return;
+            if (soundEngine !== 'tone') loadSfSamples();
+            const period = CREDITS_LOOP_TICKS * CREDITS_TICK_SEC;
+            const evs = CREDITS_NOTES.map(r => ({ t: r[0] * CREDITS_TICK_SEC, d: r[1] * CREDITS_TICK_SEC, hz: 440 * Math.pow(2, (r[2] - 69) / 12), tr: r[3] }));
+            const state = { stopped: false, nodes: [], timer: null, next: audioCtx.currentTime + 0.05 };
+            const pump = () => {
+                if (state.stopped) return;
+                const horizon = audioCtx.currentTime + 0.3;
+                while (state.next < horizon) {
+                    const base = state.next;
+                    for (const e of evs) creditsSchedule(e, base + e.t, state);
+                    state.next += period;
+                }
+            };
+            pump();
+            state.timer = setInterval(pump, 100);
+            creditsPlay = state;
+        }
+
+        function stopCreditsMusic() {
+            if (!creditsPlay) return;
+            const s = creditsPlay;
+            creditsPlay = null;
+            s.stopped = true;
+            clearInterval(s.timer);
+            s.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+            s.nodes = [];
+        }
+
+        // ===== 아이템 샵 저장 (wav · mp3 · mid) =====
+        function shopTracksForDl() {
+            const triLen = sumDur(SHOP_TRIANGLE);
+            const squareSeq = SHOP_SQUARE_BASE.concat([{ f: 0, d: triLen - sumDur(SHOP_SQUARE_BASE), rest: true }]);
+            const noiseIntro = parseNoise(SHOP_NOISE_INTRO_TEXT);
+            const noiseSeq = noiseIntro.concat(fitToLength(parseNoise(SHOP_NOISE_GROUP_TEXT), triLen - sumDur(noiseIntro)));
+            return [
+                { wave: 'triangle', vol: 0.12, events: SHOP_TRIANGLE, period: triLen },
+                { wave: 'square',   vol: 0.12, events: squareSeq, period: triLen },
+                { wave: 'noise',    vol: 0.2,  events: noiseSeq, period: triLen }
+            ];
+        }
+        const SHOP_DL_LOOPS = 8;
+        function shopOfflineSamples() {
+            const tracks = shopTracksForDl();
+            const seconds = tracks[0].period * SHOP_DL_LOOPS + 0.5;
+            const RATE = 44100;
+            const off = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
+            const outGain = off.createGain();
+            outGain.connect(off.destination);
+            const savedCtx = audioCtx;
+            audioCtx = off;
+            try {
+                tracks.forEach(tr => {
+                    for (let k = 0; k < SHOP_DL_LOOPS; k++) {
+                        let t = k * tr.period;
+                        for (const ev of tr.events) {
+                            if (!ev.rest) scheduleShopEvent(tr, ev, t, outGain);
+                            t += ev.d;
+                        }
+                    }
+                });
+            } finally {
+                audioCtx = savedCtx;
+            }
+            return off.startRendering().then(buf => buf.getChannelData(0));
+        }
+
+        function midiBytes(tracks) {
+            const bytesOf = str => Array.from(str, c => c.charCodeAt(0));
+            const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+            const u16 = n => [(n >> 8) & 255, n & 255];
+            const vlq = n => {
+                const b = [n & 127];
+                n >>= 7;
+                while (n > 0) { b.unshift((n & 127) | 128); n >>= 7; }
+                return b;
+            };
+            const out = [...bytesOf('MThd'), ...u32(6), ...u16(1), ...u16(tracks.length), ...u16(480)];
+            tracks.forEach(evs => {
+                const sorted = evs.slice().sort((a, b) => a.tick - b.tick || a.pri - b.pri);
+                const body = [];
+                let last = 0;
+                sorted.forEach(ev => {
+                    body.push(...vlq(ev.tick - last), ...ev.data);
+                    last = ev.tick;
+                });
+                body.push(0, 0xFF, 0x2F, 0);
+                out.push(...bytesOf('MTrk'), ...u32(body.length), ...body);
+            });
+            return new Uint8Array(out);
+        }
+        function shopMidBlob() {
+            const tracks = shopTracksForDl();
+            const TICK = 960;                       // 120 BPM, 480 ticks/beat → 1초 = 960틱
+            const chans = [0, 1, 9];                // 삼각파=0, 네모파=1, 노이즈=드럼(9)
+            const perTrack = [[], [], []];
+            const conductor = [{ tick: 0, pri: -1, data: [0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20] }];
+            perTrack[0].push({ tick: 0, pri: -1, data: [0xC0 | 0, 79] });   // 삼각파: 오카리나 계열
+            perTrack[1].push({ tick: 0, pri: -1, data: [0xC0 | 1, 80] });   // 네모파: 스퀘어 리드
+            tracks.forEach((tr, ti) => {
+                for (let k = 0; k < SHOP_DL_LOOPS; k++) {
+                    let t = k * tr.period;
+                    for (const ev of tr.events) {
+                        if (!ev.rest) {
+                            const note = tr.wave === 'noise' ? 38 : Math.round(69 + 12 * Math.log2(ev.f / 440));
+                            const on = Math.round(t * TICK);
+                            const off = Math.round((t + ev.d) * TICK);
+                            perTrack[ti].push({ tick: on, pri: 1, data: [0x90 | chans[ti], note, 90] });
+                            perTrack[ti].push({ tick: off, pri: 0, data: [0x80 | chans[ti], note, 0] });
+                        }
+                        t += ev.d;
+                    }
+                }
+            });
+            return new Blob([midiBytes([conductor, ...perTrack])], { type: 'audio/midi' });
+        }
+
+        // 스테이지 클리어 · 보스 잡음: 한 바퀴만 연주하고 멈춤
+        function playClearOnce(tracks) {
+            if (!audioCtx) { try { initAudio(); } catch (e) {} }
+            if (!audioCtx) return;
+            const lens = tracks.map(tr => tr.notes.reduce((a, n) => a + n.dur, 0));
+            const loop = Math.max(...lens);
+            const tail = lens[lens.length - 1];
+            playToneSequence('clear', tracks, 0, () => true, () => 1);
+            clearTimeout(clearTimer);
+            clearTimer = setTimeout(() => {
+                if (toneSeqMode === 'clear') stopToneSequence();
+            }, (loop + tail + 0.3) * 1000);
+        }
+
         const VOICE_LANG_KEY = 'riceVoiceLang';
         let voiceLang = 'auto';
         try { const sv = localStorage.getItem(VOICE_LANG_KEY); if (sv === 'ko' || sv === 'en') voiceLang = sv; } catch (e) {}
@@ -2693,8 +2864,10 @@
 
         const BGM_ENDING = {
             tracks: [
-                { type: 'sine', vol: -20, notes: S('e5:0.3 e5:0.3 e5:0.3 e5:0.3 d5:0.6 b4:0.3 c5:2.4 b4:0.3 a4:1.2 b4:0.3 c5:0.3 d5:0.3 e5:1.5 d5:1.2 e5:0.6 g5:0.6 d5:0.6 b4:0.6 a4:2.4 a4:1.2 b4:1.2 c5:2.4') },
-                { type: 'sine', vol: -22, notes: S('c3:0.3 c4:0.3 g3:0.3 c4:0.3 b3:0.6 g#3:0.3 a3:2.4 g3:0.3 f3:1.2 g3:1.2 c4:0.6 c5:0.6 b4:0.6 g3:0.6 c3:1.2 b3:1.2 a3:0.6 c4:0.6 g3:0.6 c4:0.6 f3:1.2 g3:1.2 c3:2.4') }
+                { type: 'sine', vol: -20, notes: S('e5:0.3 e5:0.3 e5:0.3 e5:0.3 d5:0.6 b4:0.3 c5:2.4 b4:0.3 a4:1.2 b4:0.3 c5:0.3 d5:0.3 e5:1.5 d5:1.2 e5:0.6 g5:0.6 d5:0.6 b4:0.6 c5:2.4 a4:1.2 b4:1.2 c5:2.4') },
+                { type: 'sine', vol: -22, notes: S('c3:0.3 c4:0.3 g3:0.3 c4:0.3 b3:0.6 g#3:0.3 a3:2.4 g3:0.3 f3:1.2 g3:1.2 c4:0.6 c5:0.6 b4:0.6 g3:0.6 c3:1.2 b3:1.2 a3:0.6 c4:0.6 g3:0.6 c4:0.6 f3:1.2 g3:1.2 c3:2.4') },
+                { type: 'triangle', vol: -20, notes: S('-:9.6 c5:0.6 e5:0.6 b4:0.6 g#4:0.6 a4:1.2 g4:1.2 f4:1.2 g4:1.2 e4:2.4') },
+                { type: 'square', vol: -34, notes: S('-:2.7 a4:0.15 -:0.15 g#5:0.075 a5:0.075 -:0.15 g5:0.15 -:0.15 e5:0.3 d5:0.15 c5:0.45 b4:0.3 -:14.4') }
             ]
         };
 
@@ -7596,10 +7769,8 @@
         RP_BGM_LIST.push({ label: '엔딩', name: 'ending', data: () => BGM_ENDING });
         RP_BGM_LIST.push({ label: '타이틀', name: 'title', title: true });
         RP_BGM_LIST.push({ label: '엄청 커다란 드럼', name: 'giant_drum', giant: true });
-        RP_BGM_LIST.push({ label: '크레딧', name: 'credits', file: 'cradits_bgm.mp3' });
-        RP_BGM_LIST.push({ label: '클리어', name: 'clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }) });
-        RP_BGM_LIST.push({ label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM });
-        RP_BGM_LIST.push({ label: '아이템 샵', shop: true });
+        RP_BGM_LIST.push({ label: '크레딧', name: 'credits', credits: true });
+        RP_BGM_LIST.push({ label: '아이템 샵', name: 'item_shop', shop: true });
         RP_BGM_LIST.push({ label: '기타', name: 'guitar', file: 'rice_guitar.mp3' });
         RP_BGM_LIST.push({ label: '피아노', name: 'piano', data: () => ({ drum: 0, tracks: [
             { type: 'piano', vol: -10, notes: PIANO_1 },
@@ -7653,7 +7824,10 @@
             { label: '밥좀그만!', name: 'rice_10', saveAs: 'stop_eating_rice', file: '밥좀그만!.mp3', play: () => playRiceFile(10) },
             { label: '밥좀그만(쌀130개)', name: 'rice_130', saveAs: 'stop_eating_rice130rice', file: '밥좀그만(130rice.mp3', play: () => playRiceFile(130) },
             { label: '밥좀그만(쌀150개)', name: 'rice_150', saveAs: 'stop_eating_rice150rice', file: '밥좀그만!(150rice.mp3', play: () => playRiceFile(150) },
-            { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() }
+            { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() },
+            { label: '스테이지 클리어', name: 'stage_clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }), play: () => playClearOnce(stageClearTracks()) },
+            { label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM, play: () => playClearOnce(BOSS_CLEAR_BGM.tracks) },
+            { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() }
         ];
 
         function rpPlayAudio(audio) {
@@ -7681,6 +7855,7 @@
         function stopPreview() {
             if (navigator.vibrate) navigator.vibrate(0);
             stopShopMusic();
+            stopCreditsMusic();
             if (toneSeqMode === 'preview') stopToneSequence();
             stopTitleMusic();
             if (previewAudio) {
@@ -7823,6 +7998,8 @@
                 initAudio();
                 if (entry.title) {
                     playTitleMusic();
+                } else if (entry.credits) {
+                    startCreditsMusic();
                 } else if (entry.shop) {
                     startShopMusic();
                 } else if (entry.giant) {
@@ -8619,7 +8796,15 @@
         }
 
         function bgmOptions(entry) {
+            if (entry.shop) return [
+                { label: 'wav로 저장', file: 'item_shop.wav', make: () => shopOfflineSamples().then(s => mmEncodeWav(s, 44100)) },
+                { label: 'mid로 저장', file: 'item_shop.mid', make: () => Promise.resolve(shopMidBlob()) },
+                { label: 'mp3로 저장', file: 'item_shop.mp3', make: () => shopOfflineSamples().then(s => dlEncodeMp3(s, 44100)) }
+            ];
             if (!entry.name) return null;
+            if (entry.credits) return [
+                { label: 'mid로 저장', file: 'cradits_bgm.mid', make: () => Promise.resolve(creditsMidBlob()) }
+            ];
             if (entry.giant) return [
                 { label: 'wav로 저장', file: entry.name + '.wav', make: () => dlGiantSamples().then(s => mmEncodeWav(s, 44100)) },
                 { label: 'mid로 저장', file: entry.name + '.mid', make: () => Promise.resolve(new Blob([dlGiantMid()], { type: 'audio/midi' })) },
@@ -8643,6 +8828,7 @@
         }
 
         function sfxOptions(entry) {
+            if (entry.data) return bgmOptions(entry);
             if (entry.file) return [
                 { label: 'mp3로 저장', file: (entry.saveAs || entry.name) + '.mp3', make: dlRawFile(entry.file) }
             ];
@@ -8829,22 +9015,14 @@
             void roll.offsetWidth;
             roll.style.animation = '';
 
-            if (!creditsAudio) {
-                creditsAudio = new Audio('cradits_bgm.mp3');
-                creditsAudio.loop = true;
-            }
-            creditsAudio.currentTime = 0;
-            creditsAudio.play().catch(() => {});
+            startCreditsMusic();
         }
 
         function closeCredits() {
             if (!creditsOpen) return;
             creditsOpen = false;
             document.getElementById('credits-screen').hidden = true;
-            if (creditsAudio) {
-                creditsAudio.pause();
-                creditsAudio.currentTime = 0;
-            }
+            stopCreditsMusic();
             rpOverlay.hidden = false;
             setTimeout(() => rpInput.focus(), 50);
         }
