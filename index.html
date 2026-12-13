@@ -1294,9 +1294,14 @@
             });
         }
         let pendingBuy = null;
+        // 쌀 부족: 사운드 설정과 관계없이 항상 1번 재생
         function playNoMoneyAudio() {
-            if (!soundEnabled) return;
-            try { new Audio('잔액이_부족합니다.mp3').play().catch(() => {}); } catch (e) {}
+            try {
+                const a = new Audio('잔액이_부족합니다.mp3');
+                a.play().catch(err => console.error('잔액 부족 오디오 재생 실패:', err));
+            } catch (e) {
+                console.error('잔액 부족 오디오 오류:', e);
+            }
         }
         function ensureConfirm() {
             let el = document.getElementById('shop-confirm');
@@ -1635,7 +1640,7 @@
         const VOICE_FILES = {
             auto: { hello: '안녕하세요.mp3', six: 'six seven!.mp3', over: '에휴우우우우우우우~~!.mp3' },
             ko:   { hello: '안녕하세요.mp3', six: '67.mp3',         over: '에휴우우우우우우우~~!.mp3' },
-            en:   { hello: 'Hello.mp3',      six: 'six seven!.mp3', over: 'ahhhhh.mp3' }
+            en:   { hello: 'hello.mp3',      six: 'six seven!.mp3', over: 'ahhhhh.mp3' }
         };
         function voiceSrc(key) { return VOICE_FILES[voiceLang][key]; }
 
@@ -6623,7 +6628,7 @@
           "de": "Hallo"
          },
          "안녕하세요.mp3": {
-          "en": "Hello.mp3",
+          "en": "hello.mp3",
           "zh": "你好.mp3",
           "ja": "こんにちは.mp3",
           "th": "สวัสดี.mp3",
