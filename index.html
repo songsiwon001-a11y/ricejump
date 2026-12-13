@@ -367,7 +367,16 @@
             justify-content: center;
             padding: 12px;
             background: rgba(0, 0, 0, 0.8);
+            /* 내용이 화면보다 길면 이 안에서 스크롤 (페이지로 넘기지 않음) */
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
         }
+        /* 자식은 margin:auto로 가운데 정렬 → 위쪽이 잘려서 안 보이는 일 방지 */
+        .rp-overlay > * { margin: auto; flex-shrink: 0; }
+        /* 당겨서 새로고침(겔럭시 크롬) 방지 */
+        html, body { overscroll-behavior-y: contain; }
         .rp-modal {
             position: relative;
             width: 100%;
@@ -437,6 +446,15 @@
             white-space: pre-wrap;
             word-break: break-word;
         }
+        .rp-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+        .rp-act-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 28px; height: 24px; padding: 0 6px;
+            background: transparent; color: #e2e8f0;
+            border: 1px solid #475569; border-radius: 6px;
+            font-size: 11px; cursor: pointer;
+        }
+        .rp-act-btn:active { background: #334155; }
         .rp-msg.bot {
             align-self: flex-start;
             background: #1e293b;
@@ -524,6 +542,13 @@
             justify-content: center;
             text-align: center;
             padding: 20px;
+        }
+        .rp-notice-cube { width: min(140px, 40vw); height: auto; margin-bottom: 12px; }
+        .rp-notice-cube.cube-pop { animation: cubePop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+        @keyframes cubePop {
+            0%   { transform: translateY(60px) scale(0.2) rotate(-25deg); opacity: 0; }
+            60%  { transform: translateY(-14px) scale(1.12) rotate(6deg); opacity: 1; }
+            100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
         }
         .rp-notice-title {
             font-size: 20px;
@@ -640,6 +665,10 @@
             <div class="bg-gray-900 px-3 py-1.5 rounded-lg border-2 border-gray-700">
                 <span class="text-yellow-300">HIGHSCORE:</span>
                 <span id="highscore-display" class="text-white">0000</span>
+            </div>
+            <div class="bg-gray-900 px-3 py-1.5 rounded-lg border-2 border-gray-700">
+                <span>🍚</span>
+                <span id="rice-display" class="text-white">0</span>
             </div>
         </div>
     </div>
@@ -787,7 +816,7 @@
 
     <footer class="w-full max-w-4xl mt-6 mb-4 text-center text-[8px] text-gray-600 tracking-wider">
         © copyright 2026 super rice jamjam studio. All rights reserved.
-        <div><button id="rice-prompt-btn" class="rp-open-btn" type="button">rice prompt</button></div>
+        <div><button id="rice-prompt-btn" class="rp-open-btn" type="button">rica와 대화하기</button></div>
     </footer>
 
     <div id="ed-overlay" class="ed-overlay" hidden>
@@ -919,20 +948,8 @@
                 </select>
             </div>
             <div id="st-vib-warn" class="st-vib-warn" hidden>진동 강도는 보급형 폰(겔럭시 a12, a17 등)에서만 정상적으로 동작합니다. 최신형 폰(겔럭시 s26 ultra, IPhone 16 pro 등)을 사용 중이시라면 진동 강도는 최강으로 두세요.</div>
-            <h3 class="st-section">서바이벌</h3>
             <div class="st-row">
-                <span>기본 마이크 모드</span>
-                <select id="st-mic-mode" class="st-select">
-                    <option value="normal">일반 마이크</option>
-                    <option value="announce">안내방송</option>
-                </select>
-            </div>
-            <div class="st-row">
-                <span>경기 자동 녹화</span>
-                <label class="st-switch"><input id="st-autorec" type="checkbox" checked><span class="st-track"></span></label>
-            </div>
-            <div class="st-row">
-                <span>채팅 읽어주기 음성</span>
+                <span>음성 종류</span>
                 <select id="st-voice" class="st-select">
                     <option value="2.1">rica2.1</option>
                     <option value="rica2.0">rica2.0</option>
@@ -945,6 +962,7 @@
                     <option value="rica1.3">rica1.3</option>
                     <option value="rica1.2">rica1.2</option>
                     <option value="rica1.1">rica1.1</option>
+                    <option value="device">기기 내장 tts</option>
                 </select>
             </div>
             <div id="st-rica-speed-row" class="st-row st-rica-row" hidden>
@@ -973,6 +991,18 @@
                 <span>친구 메시지 읽어주기</span>
                 <label class="st-switch"><input id="st-tts" type="checkbox" checked><span class="st-track"></span></label>
             </div>
+            <h3 class="st-section">서바이벌</h3>
+            <div class="st-row">
+                <span>기본 마이크 모드</span>
+                <select id="st-mic-mode" class="st-select">
+                    <option value="normal">일반 마이크</option>
+                    <option value="announce">안내방송</option>
+                </select>
+            </div>
+            <div class="st-row">
+                <span>경기 자동 녹화</span>
+                <label class="st-switch"><input id="st-autorec" type="checkbox" checked><span class="st-track"></span></label>
+            </div>
             <div class="st-row">
                 <input id="st-nick" class="st-nick-input" type="text" maxlength="12" placeholder="별명을 입력하세요" autocomplete="off">
                 <button id="st-nick-save" class="st-nick-save" type="button">저장</button>
@@ -985,11 +1015,11 @@
             <button id="rp-close" class="rp-close" type="button" aria-label="닫기">✕</button>
 
             <div id="rp-view-chat" class="rp-view">
-                <h2 class="rp-title">rice jump!에 모든 기능 사용하기</h2>
-                <p class="rp-sub">rice prompt를 사용하면 명령어 몇 글자만으로 rice jump의 기능들을 사용할 수 있습니다.</p>
+                <h2 class="rp-title">rice jump!에 rica와 다양한 기능을 둘러보고 대화해보세요!</h2>
+                <p class="rp-sub">rice jump!에서 최적에 도움을 드립니다. 아무거나 물어보세요.</p>
                 <div id="rp-log" class="rp-log"></div>
                 <form id="rp-form" class="rp-form" autocomplete="off">
-                    <input id="rp-input" class="rp-input" type="text" placeholder="명령어를 입력하세요" autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <input id="rp-input" class="rp-input" type="text" placeholder="무엇이든 물어보세요" autocomplete="off" autocapitalize="off" spellcheck="false">
                     <button class="rp-send" type="submit" aria-label="보내기">✈</button>
                 </form>
             </div>
@@ -1043,7 +1073,7 @@
                     <button class="rp-small-btn rp-back" type="button">← 돌아가기</button>
                     <a id="rp-newtab" class="rp-small-btn" href="about:blank" target="_blank" rel="noopener noreferrer">새 탭에서 열기 ↗</a>
                 </div>
-                <iframe id="rp-frame" class="rp-frame" title="rice prompt" referrerpolicy="no-referrer" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+                <iframe id="rp-frame" class="rp-frame" title="rica와 대화하기" referrerpolicy="no-referrer" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
                 <p class="rp-note">사이트가 보이지 않으면 '새 탭에서 열기'를 눌러주세요.</p>
             </div>
 
@@ -1052,6 +1082,7 @@
                     <button class="rp-small-btn rp-back" type="button">← 돌아가기</button>
                 </div>
                 <div class="rp-notice">
+                    <img id="rp-notice-cube" class="rp-notice-cube" src="error_cube.png" alt="error cube" hidden>
                     <h2 id="rp-notice-title" class="rp-notice-title"></h2>
                     <p id="rp-notice-sub" class="rp-notice-sub"></p>
                 </div>
@@ -1085,7 +1116,7 @@
             a.play().catch(() => {});
         }
         const RICE_FILES = {
-            10:  ['밥좀그만!.mp3'],
+            100: ['밥좀그만!.mp3'],
             130: ['밥좀그만(130rice.mp3'],
             150: ['밥좀그만!(150rice.mp3']
         };
@@ -1095,7 +1126,7 @@
         }
         // 쌀 소리: 10개 '밥좀그만!' 한 번, 130개 '(130rice)' 한 번, 150개 이상이면 먹을 때마다 '(150rice)', 그 밖은 띠리링
         function playRiceSound(n) {
-            if (n === 10) playRiceFile(10);
+            if (n === 100) playRiceFile(100);
             else if (n === 130) playRiceFile(130);
             else if (n >= 150) playRiceFile(150);
             else playSynthSound('item_get');
@@ -1251,20 +1282,61 @@
                 const soon = it.usable ? '' : ' <span style="color:#888;font-size:12px;">(준비 중)</span>';
                 info.innerHTML = '<div style="font-weight:800;">' + it.name + soon + '</div>' +
                     '<div style="font-size:12px;color:#bbb;margin-top:4px;">' + it.desc + '</div>' + owned;
-                const can = it.usable && riceCoins >= it.price;
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.textContent = it.price + '개';
-                btn.disabled = !can;
-                btn.style.cssText = 'padding:10px 14px;border-radius:8px;border:2px solid #fff;font-weight:800;white-space:nowrap;cursor:' + (can ? 'pointer' : 'not-allowed') + ';background:' + (can ? '#fbbf24' : '#333') + ';color:' + (can ? '#000' : '#777') + ';';
-                btn.addEventListener('click', () => buyItem(it));
+                btn.disabled = !it.usable;
+                btn.style.cssText = 'padding:10px 14px;border-radius:8px;border:2px solid #fff;font-weight:800;white-space:nowrap;cursor:' + (it.usable ? 'pointer' : 'not-allowed') + ';background:' + (it.usable ? '#fbbf24' : '#333') + ';color:' + (it.usable ? '#000' : '#777') + ';';
+                btn.addEventListener('click', () => askBuy(it));
                 row.appendChild(info);
                 row.appendChild(btn);
                 list.appendChild(row);
             });
         }
-        function buyItem(it) {
-            if (!it.usable || riceCoins < it.price) return;
+        let pendingBuy = null;
+        function playNoMoneyAudio() {
+            if (!soundEnabled) return;
+            try { new Audio('잔액이_부족합니다.mp3').play().catch(() => {}); } catch (e) {}
+        }
+        function ensureConfirm() {
+            let el = document.getElementById('shop-confirm');
+            if (el) return el;
+            el = document.createElement('div');
+            el.id = 'shop-confirm';
+            el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:9600;padding:16px;';
+            el.innerHTML = '<div style="background:#0f172a;border:3px solid #fbbf24;border-radius:14px;padding:22px 20px;max-width:360px;width:100%;text-align:center;color:#fff;">' +
+                '<h3 style="font-size:22px;font-weight:800;margin:0 0 10px;color:#fbbf24;">아이템을 구매하시겠습니까?</h3>' +
+                '<p style="font-size:12px;color:#bbb;margin:0 0 18px;">이 아이템을 구매하면 당신이 가진 쌀이 차감됩니다.</p>' +
+                '<div style="display:flex;gap:10px;justify-content:center;">' +
+                '<button id="shop-confirm-cancel" type="button" style="padding:10px 22px;border-radius:8px;border:2px solid #fff;background:#333;color:#fff;font-weight:800;cursor:pointer;">취소</button>' +
+                '<button id="shop-confirm-buy" type="button" style="padding:10px 22px;border-radius:8px;border:2px solid #fff;background:#fbbf24;color:#000;font-weight:800;cursor:pointer;">구매하기</button>' +
+                '</div></div>';
+            document.body.appendChild(el);
+            el.querySelector('#shop-confirm-cancel').addEventListener('click', closeConfirm);
+            el.querySelector('#shop-confirm-buy').addEventListener('click', confirmBuy);
+            return el;
+        }
+        function askBuy(it) {
+            if (!it.usable) return;
+            if (riceCoins < it.price) {          // 쌀 부족: 팝업 없이 오디오만
+                playNoMoneyAudio();
+                return;
+            }
+            pendingBuy = it;
+            ensureConfirm().style.display = 'flex';
+        }
+        function closeConfirm() {
+            pendingBuy = null;
+            const el = document.getElementById('shop-confirm');
+            if (el) el.style.display = 'none';
+        }
+        function confirmBuy() {
+            const it = pendingBuy;
+            closeConfirm();
+            if (!it || !it.usable || riceCoins < it.price) {
+                if (it) playNoMoneyAudio();
+                return;
+            }
             riceCoins -= it.price;
             riceItems[it.id] = (riceItems[it.id] || 0) + 1;
             saveRice();
@@ -1310,7 +1382,11 @@
             bs.style.display = skipN > 0 ? 'block' : 'none';
             bs.textContent = '⏭ 스킵 ×' + skipN;
         }
-        setInterval(updateItemBtns, 250);
+        function updateRiceHud() {
+            const el = document.getElementById('rice-display');
+            if (el && el.textContent !== String(riceCoins)) el.textContent = String(riceCoins);
+        }
+        setInterval(() => { updateItemBtns(); updateRiceHud(); }, 250);
 
         function playNukeSound() {
             if (!soundEnabled || !audioCtx || !masterGain) return;
@@ -5985,6 +6061,17 @@
           "es": "Coger el objeto cámara graba tu partida durante 1 minuto automáticamente.",
           "de": "Das Kamera-Item nehmen zeichnet dein Spiel automatisch 1 Minute lang auf."
          },
+         "쌀": {
+          "en": "Rice",
+          "zh": "米",
+          "ja": "米",
+          "th": "ข้าว",
+          "ru": "Рис",
+          "pt": "Arroz",
+          "fr": "Riz",
+          "es": "Arroz",
+          "de": "Reis"
+         },
          "코인": {
           "en": "Coin",
           "zh": "金币",
@@ -7821,7 +7908,7 @@
             { label: 'six seven 10초 남음', name: 'six_seven_10s_left', file: 'six seven!(10s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(10s left).mp3')) },
             { label: 'six seven 5초 남음', name: 'six_seven_5s_left', file: 'six seven!(5s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(5s left).mp3')) },
             { label: 'six seven 3초 남음', name: 'six_seven_3s_left', file: 'six seven!(3s left).mp3', play: () => rpPlayAudio(new Audio('six seven!(3s left).mp3')) },
-            { label: '밥좀그만!', name: 'rice_10', saveAs: 'stop_eating_rice', file: '밥좀그만!.mp3', play: () => playRiceFile(10) },
+            { label: '밥좀그만!', name: 'rice_10', saveAs: 'stop_eating_rice', file: '밥좀그만!.mp3', play: () => playRiceFile(100) },
             { label: '밥좀그만(쌀130개)', name: 'rice_130', saveAs: 'stop_eating_rice130rice', file: '밥좀그만(130rice.mp3', play: () => playRiceFile(130) },
             { label: '밥좀그만(쌀150개)', name: 'rice_150', saveAs: 'stop_eating_rice150rice', file: '밥좀그만!(150rice.mp3', play: () => playRiceFile(150) },
             { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() },
@@ -7844,10 +7931,88 @@
             });
         }
 
+        // 구글 맞춤 검색(Programmable Search) 설정: 발급받은 키와 검색엔진 ID를 넣으세요
+        const GOOGLE_SEARCH_KEY = '';
+        const GOOGLE_SEARCH_CX = '';
+        function rpGoogleAnswer(q) {
+            if (!GOOGLE_SEARCH_KEY || !GOOGLE_SEARCH_CX) {
+                rpAdd('bot', '구글 검색 키가 아직 설정되지 않았어요.');
+                return;
+            }
+            if (!navigator.onLine) {
+                rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.', true);
+                return;
+            }
+            const url = 'https://www.googleapis.com/customsearch/v1?key=' + encodeURIComponent(GOOGLE_SEARCH_KEY) +
+                '&cx=' + encodeURIComponent(GOOGLE_SEARCH_CX) + '&q=' + encodeURIComponent(q) + '&num=3';
+            fetch(url).then(r => r.json()).then(d => {
+                const items = (d.items || []).slice(0, 3);
+                if (!items.length) {
+                    rpAdd('bot', '"' + q + '"에 대한 검색 결과가 없어요.');
+                    return;
+                }
+                items.forEach(it => {
+                    rpAdd('bot', it.title);
+                    if (it.snippet) rpAdd('bot', it.snippet);
+                    rpAdd('bot', it.link);
+                });
+            }).catch(() => rpAdd('bot', '검색에 실패했어요. 키와 인터넷 연결을 확인해 주세요.'));
+        }
+
+        function rpSpeakText(text) {
+            if (typeof window.ricaSpeak !== 'function') return;
+            const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+            const opts = {
+                model: g('riceJumpVoice', '2.1'),
+                speed: g('riceJumpVoiceSpeed', 'normal'),
+                pitch: Number(g('riceJumpVoicePitch', '30')),
+                tone: g('riceJumpVoiceTone', 'normal'),
+                qual: g('riceJumpVoiceQual', 'hq'),
+                singer: g('riceJumpVoiceSinger', 'rica')
+            };
+            window.ricaSpeak(text, opts, () => {});
+        }
+        function rpCopyText(text, btn) {
+            const done = () => { btn.title = '복사됨'; setTimeout(() => { btn.title = '복사'; }, 1200); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done, () => {});
+                return;
+            }
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.cssText = 'position:fixed;opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            ta.remove();
+        }
         function rpAdd(role, text) {
             const div = document.createElement('div');
             div.className = 'rp-msg ' + role;
-            div.textContent = text;
+            const body = document.createElement('div');
+            body.textContent = text;
+            div.appendChild(body);
+            if (role === 'bot') {
+                const bar = document.createElement('div');
+                bar.className = 'rp-actions';
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'rp-act-btn';
+                copyBtn.setAttribute('aria-label', '복사');
+                copyBtn.title = '복사';
+                copyBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+                copyBtn.addEventListener('click', () => rpCopyText(text, copyBtn));
+                const listenBtn = document.createElement('button');
+                listenBtn.type = 'button';
+                listenBtn.className = 'rp-act-btn';
+                listenBtn.setAttribute('aria-label', '듣기');
+                listenBtn.title = '듣기';
+                listenBtn.textContent = '🔊';
+                listenBtn.addEventListener('click', () => rpSpeakText(text));
+                bar.appendChild(copyBtn);
+                bar.appendChild(listenBtn);
+                div.appendChild(bar);
+            }
             rpLog.appendChild(div);
             rpLog.scrollTop = rpLog.scrollHeight;
         }
@@ -8906,20 +9071,24 @@
             return depth;
         }
 
-        function rpShowNotice(title, sub) {
+        function rpShowNotice(title, sub, withCube) {
             rpFrame.src = 'about:blank';
             document.getElementById('rp-notice-title').textContent = title;
             document.getElementById('rp-notice-sub').textContent = sub;
+            const cube = document.getElementById('rp-notice-cube');
+            cube.hidden = !withCube;
+            if (withCube) {
+                // 같은 알림을 다시 띄울 때도 튀어나오는 애니메이션이 다시 실행되도록
+                cube.classList.remove('cube-pop');
+                void cube.offsetWidth;
+                cube.classList.add('cube-pop');
+            }
             rpShowView('notice');
         }
 
         function rpOpenWeb(url) {
-            if (rpFrameDepth() >= RP_MAX_NEST) {
-                rpShowNotice('잠시만요? 램이 터졌는데요?', '열려있는 페이지를 닫아도 안되면 새로고침해 보세요.');
-                return;
-            }
             if (!navigator.onLine) {
-                rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.');
+                rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.', true);
                 return;
             }
             rpFrame.src = url;
@@ -8937,7 +9106,9 @@
             if (stageMatch) {
                 const n = parseInt(stageMatch[1], 10);
                 if (n >= 1 && n <= 50) {
-                    rpAdd('bot', 'STAGE ' + n + '(으)로 이동합니다!');
+                    const lastDigit = n % 10;
+                    const particle = (lastDigit === 3 || lastDigit === 6) ? '으로' : '로';
+                    rpAdd('bot', 'STAGE ' + n + particle + ' 이동합니다!');
                     setTimeout(() => jumpToStage(n), 350);
                 } else {
                     rpAdd('bot', '스테이지는 1부터 50까지 있어요.');
@@ -8951,6 +9122,11 @@
             if (lower === 'bgm') {
                 rpAdd('bot', '배경음악 목록을 열어요.');
                 rpOpenBgmList();
+                return;
+            }
+            if (lower === 'itemshop') {
+                rpAdd('bot', '아이템 샵에 쇼핑하러 갑니다.');
+                setTimeout(() => openShop(), 350);
                 return;
             }
             const compact = lower.replace(/\s+/g, '');
@@ -8976,18 +9152,18 @@
                 return;
             }
             if (lower === 'cradits' || lower === 'credits') {
+                rpAdd('bot', '개발자 크레딧을 봅니다.');
                 openCredits();
                 return;
             }
 
             const url = rpParseUrl(text);
             if (url) {
-                rpAdd('bot', url + ' 을(를) 엽니다.');
+                rpAdd('bot', text + ' 사이트를 열겠습니다.');
                 rpOpenWeb(url);
                 return;
             }
-            rpAdd('bot', '"' + text + '" 을(를) 구글에서 검색합니다.');
-            rpOpenWeb('https://www.google.com/search?igu=1&q=' + encodeURIComponent(text));
+            rpGoogleAnswer(text);
         }
 
 
@@ -9967,7 +10143,7 @@
         });
         window.addEventListener('offline', () => {
             if (promptOpen && !document.getElementById('rp-view-web').hidden) {
-                rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.');
+                rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.', true);
             }
         });
     </script>
@@ -14988,6 +15164,19 @@
   let ricaChain = Promise.resolve();
   window.ricaSpeak = function (text, opts, done){
     const fin = typeof done === 'function' ? done : () => {};
+    if (opts && opts.model === 'device') {
+      // 기기 내장 TTS (Web Speech API)
+      if (!window.speechSynthesis) { fin(); return; }
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        u.onend = () => fin();
+        u.onerror = () => fin();
+        speechSynthesis.speak(u);
+      } catch (e) { fin(); }
+      return;
+    }
     ricaChain = ricaChain.then(async () => {
       try {
         const s = await ricaSynth(text, opts || {});
