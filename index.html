@@ -920,6 +920,7 @@
                 <select id="st-engine" class="st-select">
                     <option value="tone">브라우저 기본 사운드</option>
                     <option value="sf2026super">자체 개발 사운드 기술</option>
+                    <option value="sf2026wt">fm 사운드 시스템</option>
                     <option value="retro">레트로 게임 스타일 사운드</option>
                 </select>
             </div>
@@ -1753,6 +1754,750 @@
             }).catch(() => loginFailed());
         }
         renderAccountBox();
+        let skyGimmickBusy = false;
+        const LIFT_TOTAL = 8.0;
+        const LIFT_ACCEL = 2.0, LIFT_DECEL = 2.0, LIFT_TAIL = 0.1, LIFT_PAUSE = 0.1;
+        const SLIDE_RULES = [
+            { from: 41, to: 43, target: 31, kind: 'A' },
+            { from: 44, to: 46, target: 20, kind: 'B' },
+            { from: 47, to: 48, target: 10, kind: 'C' },
+            { from: 49, to: 50, target: 1,  kind: 'D' }
+        ];
+        let skyOv = null, skyCtx = null;
+        function skyGimmickTrigger() {
+            if (skyGimmickBusy || gameState.isCustom || gameState.isDemo) return false;
+            if (gameState.stage >= 1 && gameState.stage <= 40) { startLiftRide(gameState.stage); return true; }
+            const rule = SLIDE_RULES.find(r => gameState.stage >= r.from && gameState.stage <= r.to);
+            if (rule) { startSlideSequence(rule); return true; }
+            return false;
+        }
+        function skyGimmickBegin() {
+            skyGimmickBusy = true;
+            gameState.isActive = false;
+            stopBGM();
+            sixSevenAudio.pause();
+            stopSixSevenVibration();
+            if (timerInterval) clearInterval(timerInterval);
+            if (!skyOv) {
+                skyOv = document.createElement('canvas');
+                skyOv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9800;display:none;background:#000;';
+                document.body.appendChild(skyOv);
+                skyCtx = skyOv.getContext('2d');
+            }
+            skyOv.width = window.innerWidth;
+            skyOv.height = window.innerHeight;
+            skyOv.style.display = 'block';
+            try { initAudio(); } catch (e) {}
+        }
+        function skyGimmickEnd() {
+            skyGimmickBusy = false;
+            if (skyOv) skyOv.style.display = 'none';
+        }
+        function liftTiming(T) {
+            const k = T / 8;
+            const pause = 0.1 * k, accel = 2 * k, decel = 2 * k, tail = 0.1 * k;
+            const cruise = T - pause - accel - decel - tail;
+            return { T, k, pause, accel, decel, tail, cruise, vmax: 1 / (cruise + accel / 2 + decel / 2) };
+        }
+        function liftDurationFor(stage) {
+            return Math.max(2, 20 * (41 - stage) / 40);
+        }
+        function liftPosition(u, p) {
+            if (u <= 0) return 0;
+            if (u < p.accel) return p.vmax * u * u / (2 * p.accel);
+            if (u < p.accel + p.cruise) return p.vmax * (p.accel / 2 + (u - p.accel));
+            const w = u - p.accel - p.cruise;
+            if (w < p.decel) return p.vmax * (p.accel / 2 + p.cruise + (w - w * w / (2 * p.decel)));
+            return 1;
+        }
+        function playLiftSound(t0, T) {
+            const ac = audioCtx;
+            const p = liftTiming(T);
+            const engage = t0 + p.pause;
+            const decelStart = t0 + T - p.tail - p.decel;
+            const tEnd = t0 + T;
+            const fade = 0.5 * p.k;
+            const sq = ac.createOscillator();
+            sq.type = 'square';
+            sq.frequency.setValueAtTime(6000, t0);
+            const amp = ac.createGain();
+            amp.gain.setValueAtTime(0.10, t0);
+            const lfo = ac.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(0, t0);
+            const lfoGain = ac.createGain();
+            lfoGain.gain.setValueAtTime(0, t0);
+            lfo.connect(lfoGain);
+            lfoGain.connect(amp.gain);
+            sq.connect(amp);
+            amp.connect(masterGain);
+            amp.gain.setValueAtTime(0.10, engage);
+            amp.gain.linearRampToValueAtTime(0.0525, engage + fade);
+            lfoGain.gain.setValueAtTime(0, engage);
+            lfoGain.gain.linearRampToValueAtTime(0.0475, engage + fade);
+            lfo.frequency.setValueAtTime(0, engage);
+            lfo.frequency.linearRampToValueAtTime(60, engage + p.accel);
+            lfo.frequency.setValueAtTime(60, decelStart);
+            lfo.frequency.linearRampToValueAtTime(0, decelStart + p.decel / 2);
+            lfoGain.gain.setValueAtTime(0.0475, decelStart + p.decel / 2);
+            lfoGain.gain.linearRampToValueAtTime(0, decelStart + p.decel);
+            amp.gain.setValueAtTime(0.0525, decelStart + p.decel / 2);
+            amp.gain.linearRampToValueAtTime(0.10, decelStart + p.decel);
+            sq.start(t0);
+            sq.stop(tEnd);
+            lfo.start(t0);
+            lfo.stop(tEnd);
+            [110, 330, 550, 660, 280, 220].forEach(f => {
+                const o = ac.createOscillator();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(0, engage);
+                o.frequency.linearRampToValueAtTime(f, engage + p.accel);
+                o.frequency.setValueAtTime(f, decelStart);
+                o.frequency.linearRampToValueAtTime(0, decelStart + p.decel);
+                const g = ac.createGain();
+                g.gain.setValueAtTime(0.05, t0);
+                o.connect(g);
+                g.connect(masterGain);
+                o.start(engage);
+                o.stop(decelStart + p.decel + 0.05);
+            });
+        }
+        let viewerPeer = null;
+        let viewerList = [];
+        const RJ_MAX_VIEW = 5;
+        function dummyStream() {
+            const c = document.createElement('canvas');
+            c.width = 2;
+            c.height = 2;
+            return c.captureStream(1);
+        }
+        function startLiftViewers() {
+            viewerList = [];
+            if (typeof Peer === 'undefined') return;
+            try { viewerPeer = new Peer(); } catch (e) { viewerPeer = null; return; }
+            viewerPeer.on('error', () => {});
+            viewerPeer.on('open', () => {
+                for (let i = 1; i <= RJ_SLOTS; i++) {
+                    try {
+                        const c = viewerPeer.call(RJ_PREFIX + i, dummyStream());
+                        c.on('stream', st => {
+                            if (viewerList.length >= RJ_MAX_VIEW) { c.close(); return; }
+                            const v = document.createElement('video');
+                            v.muted = true;
+                            v.playsInline = true;
+                            v.autoplay = true;
+                            v.srcObject = st;
+                            v.play().catch(() => {});
+                            viewerList.push(v);
+                        });
+                        c.on('error', () => {});
+                    } catch (e) {}
+                }
+            });
+        }
+        function stopLiftViewers() {
+            viewerList.forEach(v => { try { v.srcObject = null; } catch (e) {} });
+            viewerList = [];
+            if (viewerPeer) { try { viewerPeer.destroy(); } catch (e) {} viewerPeer = null; }
+        }
+        const RIDE_STATIONS = [
+            { stage: 11, file: 'underground_station.mp3' },
+            { stage: 21, file: 'underwater_station.mp3' },
+            { stage: 31, file: 'snowfield_station.mp3' },
+            { stage: 41, file: 'last_station.mp3' }
+        ];
+        const RIDE_CH = {
+            fm1: { wave: 'sine', vol: 0.12, def: 0.25, noiseEvery: 4, noiseAt: 2, src: 'e5 0.25 g5 0.25 e5 0.25 c5 0.25 f5 0.25 a5 0.25 f5 0.25 a5 0.25 g5 0.25 f5 0.25 d5 0.25 b4 0.25 c5 1' },
+            fm2: { wave: 'tri', vol: 0.14, def: 0.25, src: 'c3 0.25 c3 0.25 c3 0.25 c3 0.25 f3 0.25 f3 0.25 f3 0.25 f3 0.25 g3 0.25 g3 0.25 g3 0.25 g3 0.25 c3 0.25 c3 0.25 c3 0.25 c3 0.25' },
+            fm3: { wave: 'sq', vol: 0.05, def: 0.125, src: 'c5 b4 c5 d5 e5 c5 d5 e5 f5 c5 f5 c5 f5 c5 f5 c5 g5 d5 g5 d5 g5 d5 g5 d5 e5 g5 e5 g5 c5' },
+            fm4: { wave: 'saw', vol: 0.06, def: 0.125, src: 'g4 0.125 c5 0.125 g4 0.125 c5 0.125 g4 0.25 c5 0.25 a4 0.125 c5 0.125 a4 0.125 c5 0.125 a4 0.25 c5 0.25 g4 0.125 d4 0.125 g4 0.125 d4 0.125 g4 0.25 b4 0.25 c5 1.2' },
+            bell: { wave: 'sine', vol: 0.1, def: 0.125, src: 'c5 0.125 g5 0.125 e5 0.125 c5 0.125 g5 0.25 c5 0.25 f5 0.125 a5 0.125 f5 0.125 c5 0.125 f5 0.25 a5 0.25 g5 0.125 a5 0.125 g5 0.125 f5 0.125 b5 0.125 f5 0.125 e5 0.125 d5 0.125 c5 0.125 g4 0.125 a4 0.125 b4 0.125 c5 0.125' }
+        };
+        function rideParse(ch) {
+            const tk = ch.src.trim().split(/\s+/);
+            const ev = [];
+            let t = 0;
+            for (let i = 0; i < tk.length; i++) {
+                if (!/^[a-g]#?\d$/i.test(tk[i])) continue;
+                const name = tk[i].toLowerCase();
+                let d = ch.def;
+                if (i + 1 < tk.length && /^\d*\.?\d+$/.test(tk[i + 1])) { d = parseFloat(tk[i + 1]); i++; }
+                ev.push({ hz: noteHz(name), d, t });
+                t += d;
+            }
+            ev.total = t;
+            return ev;
+        }
+        function playFile(name) {
+            if (!soundEnabled) return;
+            try { new Audio(name).play().catch(() => {}); } catch (e) {}
+        }
+        function rideHandle() {
+            const out = audioCtx.createGain();
+            out.gain.value = 1;
+            out.connect(masterGain);
+            return { out, nodes: [], loops: [], timer: null, stopped: false };
+        }
+        function rideEvents(key) {
+            const ch = RIDE_CH[key];
+            const p = rideParse(ch);
+            const out = p.map(e => ({ wave: ch.wave, hz: e.hz, t: e.t, d: e.d, vol: ch.vol }));
+            if (ch.noiseEvery) p.forEach((e, i) => {
+                if (i % ch.noiseEvery === ch.noiseAt) out.push({ wave: 'noise', hz: 0, t: e.t, d: 0.01, vol: 0.2 });
+            });
+            return out;
+        }
+        function rideOnceKey(h, key, t0) {
+            rideEvents(key).forEach(e => rideNote(h, e.wave, e.hz, t0 + e.t, e.d, e.vol));
+            return rideParse(RIDE_CH[key]).total;
+        }
+        function rideNote(h, wave, hz, t, d, vol) {
+            if (wave === 'noise') {
+                const ns = audioCtx.createBufferSource();
+                ns.buffer = wtNoiseBuf();
+                const ng = audioCtx.createGain();
+                ng.gain.setValueAtTime(vol, t);
+                ng.gain.linearRampToValueAtTime(0.0001, t + d);
+                ns.connect(ng);
+                ng.connect(h.out);
+                ns.start(t);
+                ns.stop(t + d + 0.01);
+                h.nodes.push(ns);
+                return;
+            }
+            const o = audioCtx.createOscillator();
+            o.setPeriodicWave(wtWave(wave));
+            o.frequency.setValueAtTime(hz, t);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(vol, t);
+            g.gain.setValueAtTime(vol, t + d * 0.8);
+            g.gain.linearRampToValueAtTime(0.0001, t + d);
+            o.connect(g);
+            g.connect(h.out);
+            o.start(t);
+            o.stop(t + d + 0.03);
+            h.nodes.push(o);
+        }
+        function rideOnce(h, ch, t0) {
+            const ev = rideParse(ch);
+            ev.forEach(e => rideNote(h, ch.wave, e.hz, t0 + e.t, e.d, ch.vol));
+            return ev.total;
+        }
+        function rideLoop(h, events, period) {
+            h.loops.push({ events, period, next: audioCtx.currentTime + 0.05 });
+            if (!h.timer) h.timer = setInterval(() => ridePump(h), 150);
+        }
+        function ridePump(h) {
+            if (h.stopped) return;
+            const horizon = audioCtx.currentTime + 0.6;
+            h.loops.forEach(L => {
+                while (L.next < horizon) {
+                    L.events.forEach(e => rideNote(h, e.wave, e.hz, L.next + e.t, e.d, e.vol));
+                    L.next += L.period;
+                }
+            });
+        }
+        function rideStop(h) {
+            if (!h || h.stopped) return;
+            h.stopped = true;
+            clearInterval(h.timer);
+            h.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+            try { h.out.disconnect(); } catch (e) {}
+        }
+        function loopEvents(name, src, def) {
+            return rideParse({ src, def }).map(e => ({ wave: name, hz: e.hz, t: e.t, d: e.d, vol: 0.1 }));
+        }
+        const WARN_EVENTS = [
+            { wave: 'sine', hz: 100, t: 0, d: 0.25, vol: 0.12 },
+            { wave: 'tri', hz: 200, t: 0, d: 0.25, vol: 0.12 },
+            { wave: 'sq', hz: 400, t: 0, d: 0.25, vol: 0.06 },
+            { wave: 'saw', hz: 800, t: 0, d: 0.25, vol: 0.08 }
+        ];
+        const WARN_PERIOD = 0.5;
+        function liftTimeAtPos(p, timing) {
+            let lo = 0, hi = timing.T;
+            for (let k = 0; k < 60; k++) {
+                const mid = (lo + hi) / 2;
+                if (liftPosition(mid - timing.pause, timing) >= p) hi = mid; else lo = mid;
+            }
+            return hi;
+        }
+        let rideExitBtn = null;
+        function showRideExit(label, target) {
+            if (!rideExitBtn) {
+                rideExitBtn = document.createElement('button');
+                rideExitBtn.type = 'button';
+                rideExitBtn.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9900;padding:14px 28px;border-radius:10px;border:2px solid #fff;background:#fbbf24;color:#000;font-weight:800;font-size:16px;cursor:pointer;';
+                document.body.appendChild(rideExitBtn);
+            }
+            rideExitBtn.textContent = label;
+            rideExitBtn.style.display = 'block';
+            rideExitBtn.onclick = () => rideExit(target);
+        }
+        function hideRideExit() {
+            if (rideExitBtn) rideExitBtn.style.display = 'none';
+        }
+        let RIDE = null;
+        function rideExit(target) {
+            if (!RIDE || RIDE.done) return;
+            RIDE.done = true;
+            [RIDE.credit, RIDE.once, RIDE.h1, RIDE.h2, RIDE.h3, RIDE.h4, RIDE.h5].forEach(rideStop);
+            stopLiftViewers();
+            hideRideExit();
+            skyGimmickEnd();
+            jumpToStage(target);
+        }
+        function startLiftRide(startStage) {
+            skyGimmickBegin();
+            stopSlotBroadcast();
+            const N = startStage;
+            const T = liftDurationFor(N);
+            const timing = liftTiming(T);
+            const soundOn = soundEnabled && audioCtx && masterGain;
+            const stations = RIDE_STATIONS.filter(st => st.stage > N).map(st => ({
+                stage: st.stage, file: st.file,
+                at: st.stage === 41 ? T : liftTimeAtPos((st.stage - N) / (41 - N), timing),
+                announced: false
+            }));
+            RIDE = { done: false, start: performance.now(), T, timing, stations, topReached: false,
+                credit: null, once: null, pleasAt: null, pleasPlayed: false,
+                esc1: false, esc2: false, esc3: false, chaosAt: null,
+                h1: null, h2: null, h3: null, h4: null, h5: null };
+            if (soundOn) {
+                playLiftSound(audioCtx.currentTime + 0.05, T);
+                playFile('depart.mp3');
+            }
+            startLiftViewers();
+            const frame = () => {
+                if (!RIDE || RIDE.done) return;
+                const el = (performance.now() - RIDE.start) / 1000;
+                const W = skyOv.width, H = skyOv.height;
+                const bottom = H * 0.9, top = H * 0.12;
+                const y = bottom - liftPosition(el - timing.pause, timing) * (bottom - top);
+                RIDE.stations.forEach(st => {
+                    if (!st.announced && el >= st.at) { st.announced = true; if (soundOn) playFile(st.file); }
+                });
+                if (!RIDE.topReached && el >= T) {
+                    RIDE.topReached = true;
+                    if (soundOn) {
+                        RIDE.credit = rideHandle();
+                        const creditPeriod = Math.max(rideParse(RIDE_CH.fm1).total, rideParse(RIDE_CH.fm3).total);
+                        rideLoop(RIDE.credit, rideEvents('fm1'), creditPeriod);
+                        rideLoop(RIDE.credit, rideEvents('fm3'), creditPeriod);
+                    }
+                }
+                const n = viewerList.length;
+                skyCtx.fillStyle = '#000';
+                skyCtx.fillRect(0, 0, W, H);
+                if (n) {
+                    const idx = Math.min(n - 1, Math.floor(el / (T / n)));
+                    const v = viewerList[idx];
+                    const rw = W * 0.7, rh = H * 0.42, rx = W * 0.15, ry = H * 0.1;
+                    skyCtx.strokeStyle = '#22d3ee';
+                    skyCtx.lineWidth = 3;
+                    skyCtx.strokeRect(rx, ry, rw, rh);
+                    if (v && v.readyState >= 2) skyCtx.drawImage(v, rx + 2, ry + 2, rw - 4, rh - 4);
+                    skyCtx.fillStyle = '#e2e8f0';
+                    skyCtx.font = Math.round(W * 0.035) + 'px sans-serif';
+                    skyCtx.textAlign = 'left';
+                    skyCtx.textBaseline = 'top';
+                    skyCtx.fillText('플레이어 ' + (idx + 1), rx, ry + rh + 6);
+                }
+                skyCtx.strokeStyle = '#334155';
+                skyCtx.lineWidth = 4;
+                skyCtx.strokeRect(W * 0.3, H * 0.05, W * 0.4, H * 0.9);
+                skyCtx.font = Math.round(W * 0.09) + 'px sans-serif';
+                skyCtx.textAlign = 'center';
+                skyCtx.textBaseline = 'middle';
+                skyCtx.fillStyle = '#fbbf24';
+                skyCtx.fillText('🚡', W / 2, y);
+                skyCtx.fillText('🍚', W / 2, y - W * 0.06);
+                if (RIDE.esc1) skyCtx.fillText('🚨', W / 2, y - W * 0.14);
+                if (RIDE.chaosAt !== null) {
+                    skyCtx.fillStyle = 'rgba(239,68,68,' + (0.15 + 0.15 * Math.sin(el * 12)) + ')';
+                    skyCtx.fillRect(0, 0, W, H);
+                }
+                let shown = false;
+                RIDE.stations.forEach(st => {
+                    if (!shown && !RIDE.topReached && el >= st.at - 0.3 && el <= st.at + 1.5) {
+                        showRideExit('내리기 (' + st.stage + ' 스테이지)', st.stage);
+                        shown = true;
+                    }
+                });
+                if (RIDE.topReached) {
+                    showRideExit('내리기 (41 스테이지)', 41);
+                    shown = true;
+                }
+                if (!shown) hideRideExit();
+                if (RIDE.topReached) {
+                    const sT = el - T;
+                    if (!RIDE.c30 && sT >= 30) {
+                        RIDE.c30 = true;
+                        rideStop(RIDE.credit);
+                        if (soundOn) {
+                            RIDE.once = rideHandle();
+                            let all = 0;
+                            ['fm1', 'fm2', 'fm3', 'fm4', 'bell'].forEach(k => {
+                                all = Math.max(all, rideOnceKey(RIDE.once, k, audioCtx.currentTime + 0.05));
+                            });
+                            RIDE.pleasAt = sT + all + 0.1;
+                        } else {
+                            RIDE.pleasAt = sT + 0.1;
+                        }
+                    }
+                    if (RIDE.pleasAt !== null && !RIDE.pleasPlayed && sT >= RIDE.pleasAt) {
+                        RIDE.pleasPlayed = true;
+                        if (soundOn) playFile('pleas_get_off_on_this_lift.mp3');
+                    }
+                    if (RIDE.pleasAt !== null && !RIDE.esc1 && sT >= RIDE.pleasAt + 15) {
+                        RIDE.esc1 = true;
+                        RIDE.h1 = rideHandle();
+                        rideLoop(RIDE.h1, [
+                            { wave: 'sq', hz: noteHz('a4'), t: 0, d: 0.3, vol: 0.06 },
+                            { wave: 'sq', hz: noteHz('a5'), t: 0.3, d: 0.3, vol: 0.06 }
+                        ], 0.6);
+                    }
+                    if (RIDE.pleasAt !== null && !RIDE.esc2 && sT >= RIDE.pleasAt + 30) {
+                        RIDE.esc2 = true;
+                        RIDE.h2 = rideHandle();
+                        rideLoop(RIDE.h2, [
+                            { wave: 'saw', hz: noteHz('c6'), t: 0, d: 0.5, vol: 0.06 },
+                            { wave: 'saw', hz: noteHz('g5'), t: 0.5, d: 0.5, vol: 0.06 }
+                        ], 1.0);
+                    }
+                    if (RIDE.pleasAt !== null && !RIDE.esc3 && sT >= RIDE.pleasAt + 45) {
+                        RIDE.esc3 = true;
+                        RIDE.h3 = rideHandle();
+                        rideLoop(RIDE.h3, WARN_EVENTS, WARN_PERIOD);
+                    }
+                    if (RIDE.pleasAt !== null && RIDE.chaosAt === null && sT >= RIDE.pleasAt + 60) {
+                        RIDE.chaosAt = sT;
+                        RIDE.h4 = rideHandle();
+                        rideLoop(RIDE.h4, [
+                            { wave: 'sq', hz: noteHz('a4'), t: 0, d: 0.3, vol: 0.05 },
+                            { wave: 'sq', hz: noteHz('a5'), t: 0.3, d: 0.3, vol: 0.05 }
+                        ], 0.6);
+                    }
+                    if (RIDE.chaosAt !== null && !RIDE.h5 && sT >= RIDE.chaosAt + 5) {
+                        RIDE.h5 = rideHandle();
+                        rideLoop(RIDE.h5, [
+                            { wave: 'saw', hz: noteHz('c6'), t: 0, d: 0.5, vol: 0.05 },
+                            { wave: 'saw', hz: noteHz('g5'), t: 0.5, d: 0.5, vol: 0.05 }
+                        ], 1.0);
+                    }
+                    if (RIDE.chaosAt !== null && sT >= RIDE.chaosAt + 30) {
+                        rideExit(1);
+                        return;
+                    }
+                }
+                if (!RIDE.done) requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+        }
+        let slotPeer = null;
+        let slotStreamCache = null;
+        let slotClaiming = false;
+        const RJ_SLOTS = 20;
+        const RJ_PREFIX = 'ricejump-slot-';
+        function getSlotStream() {
+            if (!slotStreamCache && canvas.captureStream) slotStreamCache = canvas.captureStream(15);
+            return slotStreamCache;
+        }
+        function startSlotBroadcast() {
+            if (slotPeer || slotClaiming || gameState.isDemo || gameState.isCustom || typeof Peer === 'undefined') return;
+            slotClaiming = true;
+            claimSlot(1);
+        }
+        function claimSlot(i) {
+            if (i > RJ_SLOTS) { slotClaiming = false; return; }
+            let p;
+            try { p = new Peer(RJ_PREFIX + i); } catch (e) { slotClaiming = false; return; }
+            let opened = false;
+            p.on('open', () => {
+                opened = true;
+                slotPeer = p;
+                slotClaiming = false;
+                p.on('call', c => {
+                    try { c.answer(getSlotStream()); } catch (e) {}
+                    c.on('error', () => {});
+                });
+            });
+            p.on('error', () => {
+                if (!opened) {
+                    try { p.destroy(); } catch (e) {}
+                    claimSlot(i + 1);
+                }
+            });
+        }
+        function stopSlotBroadcast() {
+            slotClaiming = false;
+            if (slotPeer) { try { slotPeer.destroy(); } catch (e) {} slotPeer = null; }
+        }
+        window.addEventListener('beforeunload', stopSlotBroadcast);
+        function slidePoints(kind) {
+            const pts = [];
+            let x = 0, y = 0;
+            const step = 4;
+            let verticalIdx = -1;
+            const line = (deg, len) => {
+                const h = deg * Math.PI / 180;
+                for (let d = 0; d < len; d += step) { x += Math.cos(h) * step; y += Math.sin(h) * step; pts.push({ x, y }); }
+            };
+            const wave = (cycles, amp, len) => {
+                for (let d = 0; d < len; d += step) {
+                    const h = amp * Math.sin(2 * Math.PI * cycles * d / len);
+                    x += Math.cos(h) * step; y += Math.sin(h) * step; pts.push({ x, y });
+                }
+            };
+            pts.push({ x, y });
+            if (kind === 'A') { line(20, 120); line(45, 380); }
+            if (kind === 'B') { line(15, 120); wave(2, 1.1, 360); line(50, 360); }
+            if (kind === 'C') { line(10, 80); wave(4, 1.0, 480); line(60, 320); }
+            if (kind === 'D') {
+                line(8, 60);
+                const n = 1 + Math.floor(Math.random() * 10);
+                wave(n, 1.0, 60 * n);
+                verticalIdx = pts.length;
+                line(90, 320);
+            }
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            pts.forEach(p => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); });
+            return { pts, minX, maxX, minY, maxY, verticalIdx };
+        }
+        function skyCliffSlide(p) {
+            if (skyGimmickBusy || gameState.isCustom || gameState.isDemo) return false;
+            if (gameState.stage < 41 || gameState.stage > 50) return false;
+            const xs = gameState.skySlideX || [];
+            const idx = xs.findIndex(x => Math.abs(p.x - x) < 260);
+            if (idx < 0) return false;
+            const depth = 80 + Math.random() * 520;
+            const kind = depth < 200 ? 'A' : depth < 330 ? 'B' : depth < 450 ? 'C' : 'D';
+            const target = { A: 31, B: 20, C: 10, D: 1 }[kind];
+            gameState.skySlideX = xs.filter((x, i) => i !== idx);
+            playFile('down.mp3');
+            startSlideSequence({ kind, target });
+            return true;
+        }
+        function startSlideSequence(rule) {
+            skyGimmickBegin();
+            const W = skyOv.width, H = skyOv.height;
+            const sp = slidePoints(rule.kind);
+            const bw = W * 0.8, bh = H * 0.65;
+            const scale = Math.min(bw / Math.max(1, sp.maxX - sp.minX), bh / Math.max(1, sp.maxY - sp.minY));
+            const pts = sp.pts.map(p => ({ x: W * 0.1 + (p.x - sp.minX) * scale, y: H * 0.15 + (p.y - sp.minY) * scale }));
+            const cum = [0];
+            for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+            const L = cum[cum.length - 1];
+            const dur = 3.0 + L / 900;
+            const soundOn = soundEnabled && audioCtx && masterGain;
+            if (soundOn) {
+                const t0 = audioCtx.currentTime + 0.05;
+                const w = audioCtx.createOscillator();
+                w.type = 'sine';
+                w.frequency.setValueAtTime(900, t0);
+                w.frequency.exponentialRampToValueAtTime(250, t0 + dur);
+                const wg = audioCtx.createGain();
+                wg.gain.setValueAtTime(0.05, t0);
+                wg.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+                w.connect(wg); wg.connect(masterGain);
+                w.start(t0); w.stop(t0 + dur + 0.05);
+                if (rule.kind === 'D' && sp.verticalIdx > 0) {
+                    const tv = t0 + (cum[sp.verticalIdx] / L) * dur;
+                    const z = audioCtx.createOscillator();
+                    z.type = 'sine';
+                    z.frequency.setValueAtTime(2000, tv);
+                    z.frequency.exponentialRampToValueAtTime(300, tv + 0.9);
+                    const zg = audioCtx.createGain();
+                    zg.gain.setValueAtTime(0.12, tv);
+                    zg.gain.linearRampToValueAtTime(0.0001, tv + 0.9);
+                    z.connect(zg); zg.connect(masterGain);
+                    z.start(tv); z.stop(tv + 1.0);
+                }
+            }
+            const start = performance.now();
+            const pointAt = d => {
+                let i = 1;
+                while (i < cum.length - 1 && cum[i] < d) i++;
+                const seg = cum[i] - cum[i - 1] || 1;
+                const f = Math.min(1, Math.max(0, (d - cum[i - 1]) / seg));
+                return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f };
+            };
+            const frame = () => {
+                const el = (performance.now() - start) / 1000;
+                const p = Math.min(1, el / dur);
+                const e = p * p * (3 - 2 * p);
+                skyCtx.fillStyle = '#000';
+                skyCtx.fillRect(0, 0, W, H);
+                skyCtx.lineCap = 'round';
+                skyCtx.strokeStyle = '#f59e0b';
+                skyCtx.lineWidth = 16;
+                skyCtx.beginPath();
+                pts.forEach((q, i) => i ? skyCtx.lineTo(q.x, q.y) : skyCtx.moveTo(q.x, q.y));
+                skyCtx.stroke();
+                skyCtx.strokeStyle = '#fde68a';
+                skyCtx.lineWidth = 4;
+                skyCtx.stroke();
+                const r = pointAt(L * e);
+                skyCtx.font = '34px sans-serif';
+                skyCtx.textAlign = 'center';
+                skyCtx.textBaseline = 'middle';
+                skyCtx.fillText('🍚', r.x, r.y - 16);
+                if (p < 1) {
+                    requestAnimationFrame(frame);
+                } else {
+                    skyGimmickEnd();
+                    jumpToStage(rule.target);
+                }
+            };
+            requestAnimationFrame(frame);
+        }
+        const WT_DIGITS = {
+            sine: '02132346897586453120',
+            tri: '012345678987654321',
+            sq: '0124565456545654567898765456545654565432120',
+            saw: '0123456789'
+        };
+        const WT_NOISE_POOL = '4625190814645783996795842813625475978528390783927182537201312321237829053728';
+        function wtValues(str) {
+            return Array.from(str, ch => (Number(ch) / 9) * 2 - 1);
+        }
+        function wtWave(name) {
+            const cache = audioCtx.__wtWaves || (audioCtx.__wtWaves = {});
+            if (cache[name]) return cache[name];
+            const x = wtValues(WT_DIGITS[name]);
+            const N = x.length;
+            const K = Math.floor(N / 2);
+            const real = new Float32Array(K + 1);
+            const imag = new Float32Array(K + 1);
+            for (let k = 1; k <= K; k++) {
+                let re = 0, im = 0;
+                for (let n = 0; n < N; n++) {
+                    const a = 2 * Math.PI * k * n / N;
+                    re += x[n] * Math.cos(a);
+                    im -= x[n] * Math.sin(a);
+                }
+                real[k] = 2 / N * re;
+                imag[k] = 2 / N * im;
+            }
+            return (cache[name] = audioCtx.createPeriodicWave(real, imag));
+        }
+        function wtNoiseBuf() {
+            if (audioCtx.__wtNoise) return audioCtx.__wtNoise;
+            const len = audioCtx.sampleRate;
+            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const d = buf.getChannelData(0);
+            const pool = wtValues(WT_NOISE_POOL);
+            for (let i = 0; i < len; i++) d[i] = pool[Math.floor(Math.random() * pool.length)];
+            return (audioCtx.__wtNoise = buf);
+        }
+        function wtPlayKey(key, base, points, t, dur, vol, group) {
+            if (!audioCtx || !masterGain || !isFinite(t)) return null;
+            const isNoise = ['bd', 'cl', 'hh', 'noise', 'boom'].indexOf(key) >= 0;
+            const len = isNoise ? 0.06 : Math.max(0.02, dur == null ? 0.25 : dur);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(isNoise ? 0.2 : Math.min(1, (vol || 1) * 0.4), t);
+            g.gain.linearRampToValueAtTime(0.0001, t + len);
+            g.connect(masterGain);
+            let src;
+            if (isNoise) {
+                src = audioCtx.createBufferSource();
+                src.buffer = wtNoiseBuf();
+                src.loop = false;
+                const rate = (points && points[0] && base) ? points[0][0] / base : 1;
+                src.playbackRate.setValueAtTime(Math.min(8, Math.max(0.1, rate)), t);
+            } else {
+                const name = { bell: 'sine', piano: 'tri', srjs: 'tri', square: 'sq', saw: 'saw' }[key] || 'sine';
+                src = audioCtx.createOscillator();
+                src.setPeriodicWave(wtWave(name));
+                const pts = points && points.length ? points : [[440, 0]];
+                const clampF = f => Math.max(20, Math.min(20000, f));
+                src.frequency.setValueAtTime(clampF(pts[0][0]), t);
+                for (let i = 1; i < pts.length; i++) {
+                    src.frequency.exponentialRampToValueAtTime(clampF(pts[i][0]), t + pts[i][1]);
+                }
+            }
+            src.connect(g);
+            src.start(t);
+            src.stop(t + len + 0.02);
+            if (group) { group.add(src); src.onended = () => group.delete(src); }
+            return src;
+        }
+        function etPlayWt(sound, keep) {
+            if (!keep) etStop();
+            if (!audioCtx || !masterGain) return 0;
+            const t0 = audioCtx.currentTime + 0.02;
+            const events = etBuildEvents(sound);
+            events.forEach(ev => {
+                const g = audioCtx.createGain();
+                g.gain.setValueAtTime(ev.vol, t0 + ev.t);
+                let src;
+                if (sound.kind === 'noise') {
+                    src = audioCtx.createBufferSource();
+                    src.buffer = wtNoiseBuf();
+                    src.loop = true;
+                    src.playbackRate.setValueAtTime(ev.rate, t0 + ev.t);
+                } else {
+                    src = audioCtx.createOscillator();
+                    src.setPeriodicWave(wtWave(sound.wt));
+                    src.frequency.setValueAtTime(ev.rate, t0 + ev.t);
+                }
+                g.gain.linearRampToValueAtTime(0.001, t0 + ev.t + ev.dur);
+                src.connect(g);
+                g.connect(masterGain);
+                src.start(t0 + ev.t);
+                src.stop(t0 + ev.t + ev.dur + 0.02);
+                etSources.push(src);
+            });
+            return events.reduce((m, ev) => Math.max(m, ev.t + ev.dur), 0);
+        }
+        function buildAlarmTimeline() {
+            const ev = [];
+            const files = [{ t: 0, file: 'last_station.mp3' }];
+            const addLoop = (list, period, start, end) => {
+                for (let base = start; base < end - 1e-6; base += period) {
+                    list.forEach(e => {
+                        const at = base + e.t;
+                        if (at < end) ev.push({ wave: e.wave, hz: e.hz, t: at, d: Math.min(e.d, end - at), vol: e.vol });
+                    });
+                }
+            };
+            let all = 0;
+            ['fm1', 'fm2', 'fm3', 'fm4', 'bell'].forEach(k => {
+                all = Math.max(all, rideParse(RIDE_CH[k]).total);
+                rideEvents(k).forEach(e => ev.push({ wave: e.wave, hz: e.hz, t: e.t, d: e.d, vol: e.vol }));
+            });
+            const pleasT = all + 0.1;
+            files.push({ t: pleasT, file: 'pleas_get_off_on_this_lift.mp3' });
+            const end = pleasT + 18;
+            const e1 = pleasT + 3, e2 = pleasT + 6, e3 = pleasT + 9, e4 = pleasT + 12;
+            addLoop([
+                { wave: 'sq', hz: noteHz('a4'), t: 0, d: 0.3, vol: 0.06 },
+                { wave: 'sq', hz: noteHz('a5'), t: 0.3, d: 0.3, vol: 0.06 }
+            ], 0.6, e1, end);
+            addLoop([
+                { wave: 'saw', hz: noteHz('c6'), t: 0, d: 0.5, vol: 0.06 },
+                { wave: 'saw', hz: noteHz('g5'), t: 0.5, d: 0.5, vol: 0.06 }
+            ], 1.0, e2, end);
+            addLoop(WARN_EVENTS, WARN_PERIOD, e3, end);
+            addLoop([
+                { wave: 'sq', hz: noteHz('a4'), t: 0, d: 0.3, vol: 0.05 },
+                { wave: 'sq', hz: noteHz('a5'), t: 0.3, d: 0.3, vol: 0.05 }
+            ], 0.6, e4, end);
+            addLoop([
+                { wave: 'saw', hz: noteHz('c6'), t: 0, d: 0.5, vol: 0.05 },
+                { wave: 'saw', hz: noteHz('g5'), t: 0.5, d: 0.5, vol: 0.05 }
+            ], 1.0, e4, end);
+            return { ev, files, end };
+        }
+        function playLastStationAlarm() {
+            initAudio();
+            const tl = buildAlarmTimeline();
+            const h = rideHandle();
+            const t0 = audioCtx.currentTime + 0.05;
+            tl.ev.forEach(e => rideNote(h, e.wave, e.hz, t0 + e.t, e.d, e.vol));
+            tl.files.forEach(f => setTimeout(() => rpPlayAudio(new Audio(f.file)), f.t * 1000));
+            return tl.end;
+        }
         const VOICE_LANG_KEY = 'riceVoiceLang';
         let voiceLang = 'auto';
         try { const sv = localStorage.getItem(VOICE_LANG_KEY); if (sv === 'ko' || sv === 'en') voiceLang = sv; } catch (e) {}
@@ -1855,7 +2600,7 @@
                 playBufferAt(ET_BUFFERS[GIANT_FILES[key]], t);
                 return;
             }
-            const sampleEngine = soundEngine === 'sf2026super';
+            const sampleEngine = soundEngine === 'sf2026super' || soundEngine === 'sf2026wt';
             const retro = soundEngine === 'retro';
             if (sampleEngine) {
                 sfDrumKey(t, key, null);
@@ -2080,7 +2825,8 @@
         let soundEngine = 'tone';
         try {
             const savedEngine = localStorage.getItem(ENGINE_KEY);
-            if (savedEngine === 'sf2026super' || savedEngine === 'retro') soundEngine = savedEngine;
+            if (savedEngine === 'sf2026super' || savedEngine === 'retro' || savedEngine === 'sf2026wt') soundEngine = savedEngine;
+            if (soundEngine === 'sf2026wt') sfReady = true;
         } catch (e) {}
         const SF_FILES_DEFAULT = {
             bell:   { file: 'bell.wav',           base: 670 },
@@ -2104,7 +2850,7 @@
         };
         let SF_FILES = soundEngine === 'retro' ? SF_FILES_RETRO : SF_FILES_DEFAULT;
         function usesSamples() {
-            return soundEngine === 'sf2026super' || soundEngine === 'retro';
+            return soundEngine === 'sf2026super' || soundEngine === 'retro' || soundEngine === 'sf2026wt';
         }
         function applyEngineFiles() {
             sfGen++;
@@ -2114,6 +2860,7 @@
             sfLoading = false;
             sfMissing = null;
             sfRetryAt = 0;
+            if (soundEngine === 'sf2026wt') { sfReady = true; sfMissing = []; }
         }
         const SF_KIND = {
             sine:     { key: 'srjs',   base: SF_FILES.srjs.base },
@@ -2393,6 +3140,7 @@
             return src;
         }
         function sfPlayKey(key, base, points, t, dur, vol, group) {
+            if (soundEngine === 'sf2026wt') return wtPlayKey(key, base, points, t, dur, vol, group);
             const buf = sfBuffers[key];
             if (!buf) return sfFallbackPlay(key, points, t, dur, vol, group);
             const level = group ? vol : Math.min(1, vol * SF_EFFECT_BOOST);
@@ -3158,6 +3906,7 @@
                 this.y += this.vy;
                 if (this.x < 0) this.x = 0;
                 if (this.y > canvas.height + 150) {
+                    if (skyCliffSlide(this)) return;
                     const safeRun = (fn) => { try { fn(); } catch (e) { reportLoopError(e); } };
                     safeRun(() => { if (zezeiyaActive && !zezeiyaConverted) convertOneEnemy(); });
                     zezeiyaActive = false;
@@ -3574,6 +4323,22 @@
                     document.getElementById('boss-hp-container').classList.add('hidden');
                     goal = { x: gameState.levelWidth - 300, y: 350, width: 70, height: 200 };
                 }
+            }
+            if (gameState.stage >= 41 && gameState.stage <= 50 && !gameState.isCustom && !gameState.isDemo) {
+                const sorted = platforms.slice().sort((a, b) => a.x - b.x);
+                const gaps = [];
+                for (let i = 0; i < sorted.length - 1; i++) {
+                    const gapStart = sorted[i].x + sorted[i].width;
+                    const gapEnd = sorted[i + 1].x;
+                    if (gapEnd - gapStart > 30) gaps.push((gapStart + gapEnd) / 2);
+                }
+                for (let i = gaps.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [gaps[i], gaps[j]] = [gaps[j], gaps[i]];
+                }
+                gameState.skySlideX = gaps.slice(0, 3);
+            } else {
+                gameState.skySlideX = [];
             }
         }
         function checkCollision(r1, r2) {
@@ -4170,7 +4935,7 @@
                     player.y = 100;
                     player.vx = 0;
                     player.vy = 0;
-                } else {
+                } else if (!skyGimmickTrigger()) {
                     triggerStageClear();
                 }
             }
@@ -4475,16 +5240,12 @@
             }
             if (goal) {
                 ctx.save();
-                const flagY = goal.y + Math.sin(Date.now() / 250) * 8;
-                ctx.fillStyle = '#94a3b8';
-                ctx.fillRect(goal.x - gameState.cameraX, goal.y, 8, goal.height);
-                ctx.fillStyle = '#3b82f6';
-                ctx.beginPath();
-                ctx.moveTo(goal.x - gameState.cameraX + 8, flagY);
-                ctx.lineTo(goal.x - gameState.cameraX + 90, flagY + 30);
-                ctx.lineTo(goal.x - gameState.cameraX + 8, flagY + 60);
-                ctx.closePath();
-                ctx.fill();
+                const goalEmoji = ['🌺', '⛓', '🌊', '🎄', '🛸'][currentThemeIdx] || '🌺';
+                const bob = Math.sin(Date.now() / 250) * 6;
+                ctx.font = '52px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(goalEmoji, goal.x - gameState.cameraX + goal.width / 2, goal.y + goal.height / 2 + bob);
                 ctx.restore();
             }
             player.draw();
@@ -4667,7 +5428,7 @@
         window.addEventListener('error', e => { const m = String((e && (e.message || (e.error && e.error.message))) || ''); if (m && m !== 'Script error.') lastSoundError = m; else if (!lastSoundError) lastSoundError = m || '(알 수 없음)'; });
         window.addEventListener('unhandledrejection', e => { lastSoundError = String((e && e.reason && (e.reason.message || e.reason)) || ''); });
         function soundEngineName() {
-            return soundEngine === 'sf2026super' ? '자체 개발' : (soundEngine === 'retro' ? '레트로' : '브라우저 기본');
+            return soundEngine === 'sf2026super' ? '자체 개발' : (soundEngine === 'sf2026wt' ? 'fm 사운드 시스템' : (soundEngine === 'retro' ? '레트로' : '브라우저 기본'));
         }
         function soundDiagnose() {
             return [
@@ -7184,6 +7945,7 @@
         });
         function startStage(isNext = false) {
             initAudio();
+            startSlotBroadcast();
             if (!isNext) clearGiantDrum();
             if (demoTimeout) clearTimeout(demoTimeout);
             if (!isNext) {
@@ -7229,6 +7991,7 @@
             loop();
         }
         function triggerGameOver() {
+            stopSlotBroadcast();
             saveHighScoreIfNeeded();
             clearGiantDrum();
             gameState.isActive = false;
@@ -7606,7 +8369,13 @@
             { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() },
             { label: '스테이지 클리어', name: 'stage_clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }), play: () => playClearOnce(stageClearTracks()) },
             { label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM, play: () => playClearOnce(BOSS_CLEAR_BGM.tracks) },
-            { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() }
+            { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() },
+            { label: '리프트', name: 'lift', len: 6, play: () => { initAudio(); playLiftSound(audioCtx.currentTime + 0.05, 5); } },
+            { label: '종착역 경보기', name: 'last_station_alarm', len: 32, play: () => playLastStationAlarm() },
+            { label: '지하역 안내', name: 'underground_station', file: 'underground_station.mp3', play: () => rpPlayAudio(new Audio('underground_station.mp3')) },
+            { label: '수중역 안내', name: 'underwater_station', file: 'underwater_station.mp3', play: () => rpPlayAudio(new Audio('underwater_station.mp3')) },
+            { label: '눈 역 안내', name: 'snowfield_station', file: 'snowfield_station.mp3', play: () => rpPlayAudio(new Audio('snowfield_station.mp3')) },
+            { label: '종착역 안내', name: 'last_station', file: 'last_station.mp3', play: () => rpPlayAudio(new Audio('last_station.mp3')) }
         ];
         function rpPlayAudio(audio) {
             try {
@@ -7620,7 +8389,8 @@
                 document.getElementById('rp-view-' + v).hidden = (v !== name);
             });
         }
-        const GEMINI_API_KEY = 'AQ.Ab8RN6K0woxZF-awjlzTOLDdEyI97Ps_OFn_bJAaAK90isZB8A';
+        const GEMINI_PROXY = '';
+        const GEMINI_API_KEY = '';
         const RICA_MODELS = [
             { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
             { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
@@ -7647,20 +8417,26 @@
             return sel && sel.value ? sel.value : RICA_MODELS[0].id;
         }
         function ricaTryGemini(q, model) {
-            if (!GEMINI_API_KEY) return Promise.resolve({ skip: true });
-            const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model +
-                ':generateContent?key=' + encodeURIComponent(GEMINI_API_KEY);
+            if (!GEMINI_PROXY && !GEMINI_API_KEY) return Promise.resolve({ skip: true });
+            const url = GEMINI_PROXY
+                ? GEMINI_PROXY + '?model=' + encodeURIComponent(model)
+                : 'https://generativelanguage.googleapis.com/v1beta/models/' + model +
+                  ':generateContent?key=' + encodeURIComponent(GEMINI_API_KEY);
             return fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': GEMINI_PROXY ? 'text/plain;charset=utf-8' : 'application/json' },
                 body: JSON.stringify({
                     contents: [{ parts: [{ text: q }] }],
                     tools: [{ google_search: {} }]
                 })
             }).then(r => {
                 if (r.status === 429) return { quota: true };
-                if (!r.ok) return { error: true };
+                if (!r.ok) return { error: true, status: r.status };
                 return r.json().then(d => {
+                    if (d.error) {
+                        if (d.error.code === 429) return { quota: true };
+                        return { error: true, status: d.error.code };
+                    }
                     const cand = (d.candidates || [])[0];
                     const text = cand && cand.content && cand.content.parts
                         ? cand.content.parts.map(p => p.text || '').join('').trim() : '';
@@ -7676,7 +8452,7 @@
             res.chunks.slice(0, 3).forEach(c => rpAdd('bot', (c.web.title || '출처') + ' · ' + c.web.uri));
         }
         function rpGoogleAnswer(q) {
-            if (!GEMINI_API_KEY) {
+            if (!GEMINI_PROXY && !GEMINI_API_KEY) {
                 rpAdd('bot', '구글 검색 키가 아직 설정되지 않았어요.');
                 return;
             }
@@ -7686,12 +8462,12 @@
             }
             const SORRY_NONE = '죄송하지만 이 질문에 대한 적절한 답변이 없습니다.';
             const SORRY_LIMIT = '죄송하지만 이제 질문에 답해 드릴 수 없습니다.';
-            const SORRY_ERR = '답변을 가져오지 못했어요. 인터넷 연결을 확인해 주세요.';
             ricaTryGemini(q, getRicaModel()).then(g => {
                 if (g.ok) return ricaShowGemini(g);
                 if (g.none) return rpAdd('bot', SORRY_NONE);
                 if (g.quota) return rpAdd('bot', SORRY_LIMIT);
-                return rpAdd('bot', SORRY_ERR);
+                if (g.status) return rpAdd('bot', '답변을 가져오지 못했어요. (오류 코드 ' + g.status + ')');
+                return rpAdd('bot', '답변을 가져오지 못했어요. 인터넷 연결을 확인해 주세요.');
             });
         }
         function rpSpeakText(text) {
@@ -7936,6 +8712,13 @@
         const ET_NOISE_STEPS = [[1, 0.1], [2, 0.1], [32, 0.1], [16, 0.1], [2, 0.05], [8, 0.05], [4, 0.05], [2, 0.05], [32, 0.05], [1, 0.05], [2, 0.05], [8, 0.05], [4, 0.1]];
         function etCards() {
             const N = ET_NOTES;
+            if (soundEngine === 'sf2026wt') return [
+                { label: 'fm1', mode: 'wt', wt: 'sine', kind: 'note', base: 1, notes: N.p25 },
+                { label: 'fm2', mode: 'wt', wt: 'tri', kind: 'note', base: 1, notes: N.tri },
+                { label: 'fm3', mode: 'wt', wt: 'sq', kind: 'note', base: 1, notes: N.sq },
+                { label: 'fm4', mode: 'wt', wt: 'saw', kind: 'note', base: 1, notes: N.p125 },
+                { label: '노이즈', mode: 'wt', wt: 'noise', kind: 'noise', base: 1, steps: ET_NOISE_STEPS }
+            ];
             const noiseFile = { label: '노이즈', mode: 'sample', kind: 'noise', file: 'whitenoise.wav', base: 340, steps: ET_NOISE_STEPS };
             if (soundEngine === 'retro') return [
                 { label: '펄스 25%', mode: 'sample', kind: 'note', file: 'pulse25.wav', base: 2.5, notes: N.p25 },
@@ -8069,6 +8852,7 @@
         }
         function etPlayCard(sound, keep) {
             if (sound.mode === 'tone') return etPlayTone(sound, keep);
+            if (sound.mode === 'wt') return etPlayWt(sound, keep);
             return etPlay(sound.file, etBuildEvents(sound), keep);
         }
         function etEntries() {
