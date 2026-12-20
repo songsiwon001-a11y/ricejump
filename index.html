@@ -954,18 +954,10 @@
             <div class="st-row">
                 <span>음성 종류</span>
                 <select id="st-voice" class="st-select">
-                    <option value="2.1">rica2.1</option>
-                    <option value="rica2.0">rica2.0</option>
-                    <option value="rica1.9">rica1.9</option>
-                    <option value="rica1.8">rica1.8</option>
-                    <option value="rica1.7">rica1.7</option>
-                    <option value="rica1.6">rica1.6</option>
-                    <option value="rica1.5">rica1.5</option>
-                    <option value="rica1.4">rica1.4</option>
-                    <option value="rica1.3">rica1.3</option>
-                    <option value="rica1.2">rica1.2</option>
-                    <option value="rica1.1">rica1.1</option>
                     <option value="device">기기 내장 tts</option>
+                    <option value="rica">rica</option>
+                    <option value="plus">rica plus</option>
+                    <option value="geun">김근육</option>
                 </select>
             </div>
             <div id="st-rica-speed-row" class="st-row st-rica-row" hidden>
@@ -8623,7 +8615,7 @@
             if (typeof window.ricaSpeak !== 'function') return;
             const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
             const opts = {
-                model: g('riceJumpVoice', '2.1'),
+                model: (function (m) { return ['device', 'rica', 'plus', 'geun'].indexOf(m) >= 0 ? m : 'rica'; })(g('riceJumpVoice', 'rica')),
                 speed: g('riceJumpVoiceSpeed', 'normal'),
                 pitch: Number(g('riceJumpVoicePitch', '30')),
                 tone: g('riceJumpVoiceTone', 'normal'),
@@ -13035,7 +13027,7 @@
     function voiceOpts() {
         function g(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
         return {
-            model: g('riceJumpVoice', '2.1'),
+            model: (function (m) { return ['device', 'rica', 'plus', 'geun'].indexOf(m) >= 0 ? m : 'rica'; })(g('riceJumpVoice', 'rica')),
             speed: g('riceJumpVoiceSpeed', 'normal'),
             pitch: Number(g('riceJumpVoicePitch', '30')),
             tone: g('riceJumpVoiceTone', 'normal'),
@@ -15285,9 +15277,9 @@
   }
   const RICA_SPEED_PCT = { vslow: 0, slow: 25, normal: 50, fast: 75, vfast: 100 };
   function ricaSettle(o){
-    let ver = parseFloat(o.model);
-    if (!ver || o.model === 'music' || o.model === 'device') ver = 2.1;
-    const tone = ['normal', 'natural', 'whisper'].includes(o.tone) ? o.tone : 'normal';
+    let ver = 2.1, tone = 'normal';
+    if (o.model === 'plus') { ver = 2.2; tone = 'natural'; }
+    else if (o.model === 'geun') { ver = 2.1; tone = 'geun'; }
     const spd = RICA_SPEED_PCT[o.speed] !== undefined ? o.speed : 'normal';
     const p = Number(o.pitch);
     SHIM.model.value = String(ver);
@@ -15328,6 +15320,7 @@
     await beepLoading;
     if (q.includes('BEEP') && !raw.BEEP) return null;
     if (ver >= 2.1 && !(await ensureTense())) return null;
+    if (voice === 'geun' && !(await ensureGeun())) return null;
     if (voice !== 'normal' && voice !== 'geun'){
       if (!(await ensureSpecial())) return null;
     }
@@ -15340,7 +15333,7 @@
     if (natural && ver >= 2.1) await ensureBreath();
     let samples = natural
       ? (ver >= 2.1 ? mergeHuman(q, sr, level, keep, true, true) : mergeNatural(q, sr, level, keep, false))
-      : merge(q, sr, voice === 'whisper', keep, semis, false, ver >= 2.1);
+      : merge(q, sr, voice === 'whisper', keep, semis, voice === 'geun', ver >= 2.1);
     if (ver < 1.8){
       if (mode === 'fast') samples = stretch(samples, 1.5);
       if (mode === 'vfast') samples = stretch(samples, 2);
