@@ -962,13 +962,7 @@
             </div>
             <div id="st-rica-speed-row" class="st-row st-rica-row" hidden>
                 <span>음성 속도</span>
-                <select id="st-voice-speed" class="st-select">
-                    <option value="vslow">매우 느림</option>
-                    <option value="slow">느림</option>
-                    <option value="normal">보통</option>
-                    <option value="fast">빠름</option>
-                    <option value="vfast">매우 빠름</option>
-                </select>
+                <input id="st-voice-speed" class="st-range" type="range" min="0" max="100" step="1" value="50">
             </div>
             <div id="st-rica-pitch-row" class="st-row st-rica-row" hidden>
                 <span>음높이</span>
@@ -978,7 +972,6 @@
                 <span>음색</span>
                 <select id="st-voice-tone" class="st-select">
                     <option value="normal">일반</option>
-                    <option value="natural">더 자연스러움</option>
                     <option value="whisper">소곤거림</option>
                 </select>
             </div>
@@ -2386,6 +2379,7 @@
         }
         function playSlideSound() {
             initAudio();
+            playFile('down.mp3');
             const t0 = audioCtx.currentTime + 0.02;
             const dur = 2.5;
             const w = audioCtx.createOscillator();
@@ -2413,6 +2407,7 @@
                 skyOv.height = window.innerHeight;
                 skyOv.style.display = 'block';
                 try { initAudio(); } catch (e) {}
+                playFile('down.mp3');
             } else {
                 skyGimmickBegin();
             }
@@ -8616,7 +8611,7 @@
             const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
             const opts = {
                 model: (function (m) { return ['device', 'rica', 'plus', 'geun'].indexOf(m) >= 0 ? m : 'rica'; })(g('riceJumpVoice', 'rica')),
-                speed: g('riceJumpVoiceSpeed', 'normal'),
+                speed: g('riceJumpVoiceSpeed', '50'),
                 pitch: Number(g('riceJumpVoicePitch', '30')),
                 tone: g('riceJumpVoiceTone', 'normal'),
                 qual: g('riceJumpVoiceQual', 'hq'),
@@ -13028,7 +13023,7 @@
         function g(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
         return {
             model: (function (m) { return ['device', 'rica', 'plus', 'geun'].indexOf(m) >= 0 ? m : 'rica'; })(g('riceJumpVoice', 'rica')),
-            speed: g('riceJumpVoiceSpeed', 'normal'),
+            speed: g('riceJumpVoiceSpeed', '50'),
             pitch: Number(g('riceJumpVoicePitch', '30')),
             tone: g('riceJumpVoiceTone', 'normal'),
             qual: g('riceJumpVoiceQual', 'hq'),
@@ -15280,12 +15275,13 @@
     let ver = 2.1, tone = 'normal';
     if (o.model === 'plus') { ver = 2.2; tone = 'natural'; }
     else if (o.model === 'geun') { ver = 2.1; tone = 'geun'; }
-    const spd = RICA_SPEED_PCT[o.speed] !== undefined ? o.speed : 'normal';
+    const spPct = parseInt(o.speed, 10);
+    const pctV = Number.isNaN(spPct) ? 50 : Math.min(100, Math.max(0, spPct));
     const p = Number(o.pitch);
     SHIM.model.value = String(ver);
     SHIM.voice.value = tone;
-    SHIM.speed.value = spd;
-    SHIM.speedPct.value = String(RICA_SPEED_PCT[spd]);
+    SHIM.speed.value = 'normal';
+    SHIM.speedPct.value = String(pctV);
     SHIM.pitch.value = String(Number.isNaN(p) ? 30 : Math.min(100, Math.max(0, p)));
     SHIM.prof.checked = ver >= 1.7;
     SHIM.gather.checked = false;
