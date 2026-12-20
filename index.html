@@ -2047,37 +2047,159 @@
             skyGimmickEnd();
             jumpToStage(target);
         }
+        const RIDE_THEME_SKY = ['#60a5fa', '#78350f', '#0891b2', '#e0f2fe', '#312e81'];
+        function drawRideBands(N, bottom, top, W, H) {
+            const yOf = f => bottom - f * (bottom - top);
+            skyCtx.fillStyle = RIDE_THEME_SKY[getWorldIdx(N)];
+            skyCtx.fillRect(0, 0, W, H);
+            for (let s2 = N; s2 <= 40; s2++) {
+                const f1 = (s2 - N) / (41 - N);
+                const f2 = (s2 + 1 - N) / (41 - N);
+                const y1 = yOf(f2), y2 = yOf(f1);
+                skyCtx.fillStyle = RIDE_THEME_SKY[getWorldIdx(s2)];
+                skyCtx.fillRect(0, y1, W, y2 - y1 + 1);
+                skyCtx.strokeStyle = 'rgba(255,255,255,0.35)';
+                skyCtx.lineWidth = 2;
+                skyCtx.beginPath();
+                skyCtx.moveTo(0, y2);
+                skyCtx.lineTo(W, y2);
+                skyCtx.stroke();
+                if (s2 % 5 === 0) {
+                    skyCtx.fillStyle = '#ffffff';
+                    skyCtx.font = Math.round(W * 0.035) + 'px sans-serif';
+                    skyCtx.textAlign = 'left';
+                    skyCtx.textBaseline = 'bottom';
+                    skyCtx.fillText('STAGE ' + s2, 8, y2 - 4);
+                }
+            }
+            skyCtx.fillStyle = RIDE_THEME_SKY[getWorldIdx(41)];
+            skyCtx.fillRect(0, 0, W, top);
+        }
+        const RIDE_THEME_WALL = ['#38bdf8', '#a16207', '#06b6d4', '#cbd5e1', '#7c3aed'];
+        function drawRideShaft3D(N, pCur, W, H) {
+            const vpX = W / 2, vpY = H * 0.16, baseY = H * 0.9, K = 7, baseHalf = W * 0.46;
+            skyCtx.fillStyle = '#0b1020';
+            skyCtx.fillRect(0, 0, W, H);
+            const proj = dz => 1 / (1 + Math.max(0, dz) * K);
+            const yOf = dz => vpY + (baseY - vpY) * proj(dz);
+            const hwOf = dz => baseHalf * proj(dz);
+            const dzOf = st => (st - N) / (41 - N) - pCur;
+            for (let st = 40; st >= N; st--) {
+                if (dzOf(st + 1) < 0) continue;
+                const dzN = Math.max(0, dzOf(st)), dzF = Math.max(0, dzOf(st + 1));
+                const yN = yOf(dzN), yF = yOf(dzF), hN = hwOf(dzN), hF = hwOf(dzF);
+                skyCtx.fillStyle = RIDE_THEME_WALL[getWorldIdx(st)];
+                skyCtx.beginPath();
+                skyCtx.moveTo(vpX - hN, yN);
+                skyCtx.lineTo(vpX + hN, yN);
+                skyCtx.lineTo(vpX + hF, yF);
+                skyCtx.lineTo(vpX - hF, yF);
+                skyCtx.closePath();
+                skyCtx.fill();
+                skyCtx.strokeStyle = 'rgba(255,255,255,0.7)';
+                skyCtx.lineWidth = Math.max(1, 4 * proj(dzF));
+                skyCtx.beginPath();
+                skyCtx.moveTo(vpX - hF, yF);
+                skyCtx.lineTo(vpX + hF, yF);
+                skyCtx.stroke();
+                if (st % 5 === 0 && dzOf(st) >= 0) {
+                    skyCtx.fillStyle = '#ffffff';
+                    skyCtx.font = Math.max(10, Math.round(W * 0.04 * proj(dzN))) + 'px sans-serif';
+                    skyCtx.textAlign = 'center';
+                    skyCtx.textBaseline = 'middle';
+                    skyCtx.fillText('STAGE ' + st, vpX, (yN + yF) / 2);
+                }
+            }
+            skyCtx.strokeStyle = '#475569';
+            skyCtx.lineWidth = 3;
+            skyCtx.beginPath();
+            skyCtx.moveTo(W * 0.04, H);
+            skyCtx.lineTo(vpX - baseHalf, baseY);
+            skyCtx.moveTo(W * 0.96, H);
+            skyCtx.lineTo(vpX + baseHalf, baseY);
+            skyCtx.stroke();
+            skyCtx.fillStyle = '#334155';
+            skyCtx.fillRect(0, baseY, W, H - baseY);
+            skyCtx.strokeStyle = '#94a3b8';
+            skyCtx.lineWidth = 6;
+            skyCtx.beginPath();
+            skyCtx.moveTo(W * 0.12, H);
+            skyCtx.lineTo(W * 0.12, H * 0.62);
+            skyCtx.moveTo(W * 0.88, H);
+            skyCtx.lineTo(W * 0.88, H * 0.62);
+            skyCtx.stroke();
+            skyCtx.font = Math.round(W * 0.14) + 'px sans-serif';
+            skyCtx.textAlign = 'center';
+            skyCtx.textBaseline = 'bottom';
+            skyCtx.fillText('🍚', W / 2, H * 0.97);
+        }
         function startLiftRide(startStage) {
             skyGimmickBegin();
             stopSlotBroadcast();
             const N = startStage;
             const T = liftDurationFor(N);
-            const timing = liftTiming(T);
             const soundOn = soundEnabled && audioCtx && masterGain;
-            const stations = RIDE_STATIONS.filter(st => st.stage > N).map(st => ({
-                stage: st.stage, file: st.file,
-                at: st.stage === 41 ? T : liftTimeAtPos((st.stage - N) / (41 - N), timing),
-                announced: false
-            }));
-            RIDE = { done: false, start: performance.now(), T, timing, stations, topReached: false,
+            const DWELL = 3.0;
+            const stops = RIDE_STATIONS.filter(st => st.stage > N);
+            const phases = [];
+            let tc = 0, pPrev = 0;
+            stops.forEach((st, i) => {
+                const pT = (st.stage - N) / (41 - N);
+                const dur = T * (pT - pPrev);
+                phases.push({ type: 'move', t0: tc, dur, p0: pPrev, p1: pT, timing: liftTiming(dur) });
+                tc += dur;
+                phases.push({ type: 'arrive', t0: tc, dur: 0, station: st, p: pT, done: false });
+                if (i < stops.length - 1) {
+                    phases.push({ type: 'dwell', t0: tc, dur: DWELL, station: st, p: pT });
+                    tc += DWELL;
+                }
+                pPrev = pT;
+            });
+            const topT = tc;
+            const phaseAt = el => {
+                for (const ph of phases) {
+                    if (el < ph.t0 + ph.dur) return ph;
+                }
+                return phases[phases.length - 1];
+            };
+            const posAt = el => {
+                const ph = phaseAt(el);
+                if (ph.type === 'move') {
+                    const u = el - ph.t0 - ph.timing.pause;
+                    return ph.p0 + (ph.p1 - ph.p0) * liftPosition(u, ph.timing);
+                }
+                return ph.p;
+            };
+            if (soundOn) phases.forEach(ph => {
+                if (ph.type === 'move') playLiftSound(audioCtx.currentTime + 0.05 + ph.t0, ph.dur);
+            });
+            if (soundOn) playFile('depart.mp3');
+            RIDE = { done: false, start: performance.now(), topT, topReached: false,
                 credit: null, once: null, pleasAt: null, pleasPlayed: false,
                 esc1: false, esc2: false, esc3: false, chaosAt: null,
                 h1: null, h2: null, h3: null, h4: null, h5: null };
-            if (soundOn) {
-                playLiftSound(audioCtx.currentTime + 0.05, T);
-                playFile('depart.mp3');
-            }
             startLiftViewers();
             const frame = () => {
                 if (!RIDE || RIDE.done) return;
                 const el = (performance.now() - RIDE.start) / 1000;
                 const W = skyOv.width, H = skyOv.height;
                 const bottom = H * 0.9, top = H * 0.12;
-                const y = bottom - liftPosition(el - timing.pause, timing) * (bottom - top);
-                RIDE.stations.forEach(st => {
-                    if (!st.announced && el >= st.at) { st.announced = true; if (soundOn) playFile(st.file); }
+                const pCur = posAt(Math.min(el, topT));
+                const y = bottom - pCur * (bottom - top);
+                const ph = phaseAt(el);
+                phases.forEach(q => {
+                    if (q.type === 'arrive' && !q.done && el >= q.t0) {
+                        q.done = true;
+                        if (soundOn) {
+                            playFile(q.station.file);
+                            if (q.station.stage !== 41) setTimeout(() => {
+                                const h = rideHandle();
+                                ['fm1', 'fm2', 'fm3', 'fm4', 'bell'].forEach(k => rideOnceKey(h, k, audioCtx.currentTime + 0.05));
+                            }, 2500);
+                        }
+                    }
                 });
-                if (!RIDE.topReached && el >= T) {
+                if (!RIDE.topReached && el >= topT) {
                     RIDE.topReached = true;
                     if (soundOn) {
                         RIDE.credit = rideHandle();
@@ -2086,51 +2208,43 @@
                         rideLoop(RIDE.credit, rideEvents('fm3'), creditPeriod);
                     }
                 }
+                drawRideShaft3D(N, pCur, W, H);
+                if (RIDE.chaosAt !== null) {
+                    skyCtx.fillStyle = 'rgba(239,68,68,' + (0.15 + 0.15 * Math.sin(el * 12)) + ')';
+                    skyCtx.fillRect(0, 0, W, H);
+                }
                 const n = viewerList.length;
-                skyCtx.fillStyle = '#000';
-                skyCtx.fillRect(0, 0, W, H);
                 if (n) {
-                    const idx = Math.min(n - 1, Math.floor(el / (T / n)));
+                    const idx = Math.min(n - 1, Math.floor(el / (topT / n)));
                     const v = viewerList[idx];
-                    const rw = W * 0.7, rh = H * 0.42, rx = W * 0.15, ry = H * 0.1;
+                    const rw = W * 0.26, rh = H * 0.2, rx = W * 0.72, ry = H * 0.04;
+                    skyCtx.fillStyle = '#000';
+                    skyCtx.fillRect(rx, ry, rw, rh);
+                    if (v && v.readyState >= 2) skyCtx.drawImage(v, rx + 2, ry + 2, rw - 4, rh - 4);
                     skyCtx.strokeStyle = '#22d3ee';
                     skyCtx.lineWidth = 3;
                     skyCtx.strokeRect(rx, ry, rw, rh);
-                    if (v && v.readyState >= 2) skyCtx.drawImage(v, rx + 2, ry + 2, rw - 4, rh - 4);
                     skyCtx.fillStyle = '#e2e8f0';
                     skyCtx.font = Math.round(W * 0.035) + 'px sans-serif';
                     skyCtx.textAlign = 'left';
                     skyCtx.textBaseline = 'top';
                     skyCtx.fillText('플레이어 ' + (idx + 1), rx, ry + rh + 6);
                 }
-                skyCtx.strokeStyle = '#334155';
-                skyCtx.lineWidth = 4;
-                skyCtx.strokeRect(W * 0.3, H * 0.05, W * 0.4, H * 0.9);
-                skyCtx.font = Math.round(W * 0.09) + 'px sans-serif';
-                skyCtx.textAlign = 'center';
-                skyCtx.textBaseline = 'middle';
-                skyCtx.fillStyle = '#fbbf24';
-                skyCtx.fillText('🚡', W / 2, y);
-                skyCtx.fillText('🍚', W / 2, y - W * 0.06);
-                if (RIDE.esc1) skyCtx.fillText('🚨', W / 2, y - W * 0.14);
-                if (RIDE.chaosAt !== null) {
-                    skyCtx.fillStyle = 'rgba(239,68,68,' + (0.15 + 0.15 * Math.sin(el * 12)) + ')';
-                    skyCtx.fillRect(0, 0, W, H);
+                if (RIDE.esc1) {
+                    skyCtx.font = Math.round(W * 0.12) + 'px sans-serif';
+                    skyCtx.textAlign = 'center';
+                    skyCtx.textBaseline = 'middle';
+                    skyCtx.fillText('🚨', W / 2, H * 0.12);
                 }
-                let shown = false;
-                RIDE.stations.forEach(st => {
-                    if (!shown && !RIDE.topReached && el >= st.at - 0.3 && el <= st.at + 1.5) {
-                        showRideExit('내리기 (' + st.stage + ' 스테이지)', st.stage);
-                        shown = true;
-                    }
-                });
                 if (RIDE.topReached) {
                     showRideExit('내리기 (41 스테이지)', 41);
-                    shown = true;
+                } else if (ph.type === 'dwell') {
+                    showRideExit('내리기 (' + ph.station.stage + ' 스테이지)', ph.station.stage);
+                } else {
+                    hideRideExit();
                 }
-                if (!shown) hideRideExit();
                 if (RIDE.topReached) {
-                    const sT = el - T;
+                    const sT = el - topT;
                     if (!RIDE.c30 && sT >= 30) {
                         RIDE.c30 = true;
                         rideStop(RIDE.credit);
@@ -2278,8 +2392,38 @@
             startSlideSequence({ kind, target });
             return true;
         }
+        function playSlideSound() {
+            initAudio();
+            const t0 = audioCtx.currentTime + 0.02;
+            const dur = 2.5;
+            const w = audioCtx.createOscillator();
+            w.type = 'sine';
+            w.frequency.setValueAtTime(900, t0);
+            w.frequency.exponentialRampToValueAtTime(250, t0 + dur);
+            const wg = audioCtx.createGain();
+            wg.gain.setValueAtTime(0.05, t0);
+            wg.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+            w.connect(wg);
+            wg.connect(masterGain);
+            w.start(t0);
+            w.stop(t0 + dur + 0.05);
+            return dur;
+        }
         function startSlideSequence(rule) {
-            skyGimmickBegin();
+            if (rule.preview) {
+                if (!skyOv) {
+                    skyOv = document.createElement('canvas');
+                    skyOv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9800;display:none;background:#000;';
+                    document.body.appendChild(skyOv);
+                    skyCtx = skyOv.getContext('2d');
+                }
+                skyOv.width = window.innerWidth;
+                skyOv.height = window.innerHeight;
+                skyOv.style.display = 'block';
+                try { initAudio(); } catch (e) {}
+            } else {
+                skyGimmickBegin();
+            }
             const W = skyOv.width, H = skyOv.height;
             const sp = slidePoints(rule.kind);
             const bw = W * 0.8, bh = H * 0.65;
@@ -2345,8 +2489,12 @@
                 if (p < 1) {
                     requestAnimationFrame(frame);
                 } else {
-                    skyGimmickEnd();
-                    jumpToStage(rule.target);
+                    if (rule.preview) {
+                        if (skyOv) skyOv.style.display = 'none';
+                    } else {
+                        skyGimmickEnd();
+                        jumpToStage(rule.target);
+                    }
                 }
             };
             requestAnimationFrame(frame);
@@ -4935,7 +5083,7 @@
                     player.y = 100;
                     player.vx = 0;
                     player.vy = 0;
-                } else if (!skyGimmickTrigger()) {
+                } else if (player.isGrounded || !skyGimmickTrigger()) {
                     triggerStageClear();
                 }
             }
@@ -8372,6 +8520,7 @@
             { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() },
             { label: '리프트', name: 'lift', len: 6, play: () => { initAudio(); playLiftSound(audioCtx.currentTime + 0.05, 5); } },
             { label: '종착역 경보기', name: 'last_station_alarm', len: 32, play: () => playLastStationAlarm() },
+            { label: '미끄럼틀', name: 'slide', len: 3, play: () => playSlideSound() },
             { label: '지하역 안내', name: 'underground_station', file: 'underground_station.mp3', play: () => rpPlayAudio(new Audio('underground_station.mp3')) },
             { label: '수중역 안내', name: 'underwater_station', file: 'underwater_station.mp3', play: () => rpPlayAudio(new Audio('underwater_station.mp3')) },
             { label: '눈 역 안내', name: 'snowfield_station', file: 'snowfield_station.mp3', play: () => rpPlayAudio(new Audio('snowfield_station.mp3')) },
@@ -9531,6 +9680,12 @@
             const lower = text.toLowerCase();
             const n = lower.replace(/\s+/g, '').replace(/[!?.~,、。]/g, '');
             const has = (...keys) => keys.some(k => n.includes(k));
+            if (has('미끄럼틀', '슬라이드', 'slide')) {
+                rpAdd('bot', '미끄럼틀을 보여드리겠습니다.');
+                const kinds = ['A', 'B', 'C', 'D'];
+                startSlideSequence({ kind: kinds[Math.floor(Math.random() * kinds.length)], preview: true });
+                return;
+            }
             const stageMatch = lower.match(/(?:stage|스테이지)\s*(\d+)/);
             if (stageMatch) {
                 const sn = parseInt(stageMatch[1], 10);
