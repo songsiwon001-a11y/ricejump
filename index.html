@@ -2632,7 +2632,7 @@
         const bossDieAudio = new Audio('보스 죽는 소리.mp3');
         const congratAudio = new Audio('congratulation.wav');
         const zezeiyaAudio = new Audio('제제이야.mp3');
-        const btReadyAudio = new Audio('call_friends.mp3');
+        const btReadyAudio = new Audio('friend_call.mp3');
         const btConnectAudio = new Audio('conacted.mp3');
         const killAudio = new Audio('적을_처치했습니다.mp3');
         const riceGuitarAudio = new Audio('rice_guitar.mp3');
@@ -8469,7 +8469,7 @@
             { label: '축하', name: 'congrat', el: congratAudio, play: () => rpPlayAudio(congratAudio) },
             { label: '제제이야', name: 'zezeiya', el: zezeiyaAudio, play: () => rpPlayAudio(zezeiyaAudio) },
             { label: '적을 처치했습니다', name: 'kill', el: killAudio, play: () => rpPlayAudio(killAudio) },
-            { label: '연결 준비', name: 'bt_ready', el: btReadyAudio, play: () => rpPlayAudio(btReadyAudio) },
+            { label: '연결 준비', name: 'bt_ready', saveAs: 'friend_call', file: 'friend_call.mp3', play: () => rpPlayAudio(new Audio('friend_call.mp3')) },
             { label: '연결', name: 'bt_connect', el: btConnectAudio, play: () => rpPlayAudio(btConnectAudio) },
             { label: '보스 죽는 소리', name: 'boss_die', el: bossDieAudio, play: () => rpPlayAudio(bossDieAudio) },
             { label: 'six seven 60초 남음', name: 'six_seven_60s_left', file: 'six seven!(60s left both 50s).mp3', play: () => rpPlayAudio(new Audio('six seven!(60s left both 50s).mp3')) },
