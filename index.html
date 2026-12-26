@@ -2613,6 +2613,118 @@
             tl.files.forEach(f => setTimeout(() => rpPlayAudio(new Audio(f.file)), f.t * 1000));
             return tl.end;
         }
+        const HELP_TOPICS = [
+            { title: 'rice jump!란?', body:
+"rice jump!는 super rice jamjam studio에서 개발한 점프 플랫포머 액션 게임으로, 슈퍼마리오와 매우 흡사합니다. 장애물을 뛰어넘어 목적지까지 가는 클리어 모드 또는 친구들을 불러 다 같이 플레이하는 서바이벌 모드로 즐길 수 있습니다.\n\n주요 아이템\n빈 블록: 아이템이 나오지 않습니다.\n쌀: 점수를 높여 줍니다. (쌀을 많이 모으면 아이템 샵에서 아이템을 살 수 있습니다.)\n식스세븐들: 각 색깔의 식스세븐들은 각각 다른 역할을 합니다. 물총을 얻거나, 무적이 되거나, 자폭을 하는 등 다양한 색깔과 역할의 식스세븐이 있습니다.\n카메라: 나의 멋진 플레이 모습이 동영상으로 녹화되어 자동으로 저장됩니다. (동영상 녹화를 원하지 않는다면 카메라는 피하는 것이 좋습니다.)\nL을 가져가: 목숨을 5개나 얻는 최고급 아이템입니다. (서바이벌에서는 먹고 친구에게 돌진하면 그 친구를 패배시킬 수 있습니다.)\n밴드 아이템: 기타, 피아노, 드럼의 악기 아이템이 있습니다. 기타는 이번 스테이지에서 적들을 춤추게 만들어 나를 못 죽이도록 만들고, 드럼은 시끄러운 쾅! 소리를 내 적을 얼어붙게 합니다. 피아노는 들고 다니면 내가 낭떠러지에 떨어지지 않는 한 계속 적들을 감미로운 선율로 사로잡아 나를 처치하지 못하게 합니다." },
+            { title: 'rice jump! 시작하기', body: 'rice jump!를 시작하려면 rice jump! 메인 화면에서 \'tap to start\' 버튼을 누르거나 화면 아무 곳이나 누르면 됩니다.(단, 조작부나 저작권 표기 부분은 인식되지 않으니 \'tap to start\' 버튼이 뜬 창 아무 곳이나 탭해야 시작 처리가 됩니다) 모험 음악이 활성화되면서 타이틀 화면으로 진입합니다. 타이틀 화면에 나타나는 \'모험 시작\' 버튼을 누르면 본격적인 게임으로 들어갈 수 있습니다.\n\n게임 조작법\n이동: 화살표 키 또는 ad(모바일에서는 전용 버튼)\n점프: space 또는 w(모바일에서는 전용 버튼)\n발사: shift 또는 전용 버튼\n\n서바이벌 조작법\n채팅: c\n마이크: m\n안내방송: a' },
+            { title: 'super rice jamjam studio란?', body: 'super rice jamjam studio(srjs)는 대한민국에서 활동하고 있는 극초소규모 소프트웨어 개발 팀입니다. rice jump!뿐만 아니라 rica voice, pixel fighter 등의 다른 도구 및 게임들도 개발하고 있습니다. srjs는 공식 유튜브 채널이 있습니다. 더 궁금한 점이 있으시면 유튜브에 문의해 주시기 바랍니다.', link: { label: '유튜브 보기', url: 'https://www.youtube.com/channel/UCshkxamoUcbK0Sw6BazoY7g' } },
+            { title: '게임 맞춤설정하기', body: "rice jump!는 사용자들이 게임을 맞춤설정할 수 있는 기능을 지원합니다.\n\n1. 언어 선택하기\n\nrice jump!는 한국어를 포함한 10개국 언어를 지원합니다. 언어를 변경하는 방법은 다음과 같습니다.\n1. rice jump!의 아무 화면에서 '한국어'라고 쓰인 드롭다운을 클릭합니다. (rica AI나 부가 기능 사용 중에는 언어 드롭다운이 보이지 않거나 눌리지 않을 수 있습니다.)\n2. 드롭다운에서 원하는 언어를 선택하면 게임 전체 언어가 해당 언어로 변경됩니다.\n\n2. 게임을 나에게 맞게 설정하기\n\nrice jump!에는 게임의 세부 사항을 조정할 수 있는 설정 메뉴가 있습니다. 설정 메뉴는 일반, 소리 및 진동, 서바이벌로 나뉘며 각 설정은 아래와 같습니다.\n\n플레이 방식: 친구들과 서바이벌 경기로 할 것인지 혼자서 클리어 방식으로 할 것인지 선택할 수 있습니다. 기본값은 1인용으로 되어 있습니다. 언어 변경처럼 드롭다운에서 플레이 모드를 선택하실 수 있습니다.\n게임 그래픽: 게임 진행 중 그래픽을 어떻게 할 것인지를 정하는 메뉴입니다. 2D, 3D, 3.1D, 3.2D가 있으며 3.1D는 3D+진동, 3.2D는 3D+진동+손전등입니다.\n손전등 효과&밝기: 게임 도중 휴대폰 플래시를 밝혀 짜릿한 효과를 주는 기능입니다.\n진동: 게임 중 몰입감을 높이는 휴대폰 또는 태블릿의 진동 기능입니다.\n사운드 엔진: 게임 도중 사운드를 재생할 엔진을 선택합니다. 브라우저 기본(tone.js), 자체 개발 엔진(정상 작동 안 함), fm 사운드 시스템(자체 웨이브테이블 시스템), 레트로 사운드(정상 작동 안 함)이 있습니다. (브라우저 기본 또는 fm 시스템을 선택하는 것을 추천합니다.)\n음성 언어: 일부 샘플을 다른 언어로 변경합니다.\n소리 테스트: 이것은 개발자 도구입니다. 소리 엔진이 잘 작동하는지 자체적으로 한 번 더 진단하는 기능입니다.\n사운드: 게임의 모든 사운드를 켤지 말지 정하는 항목입니다.\n진동 강도: 게임 도중 울리는 진동의 세기를 조정할 수 있습니다.\n\n그런데 왜 진동 강도를 최강이 아닌 다른 설정값으로 두면 경고가 뜨는 걸까요?\n진동 강도를 최강이 아닌 다른 것으로 바꾸면 '진동 강도는 보급형 폰(갤럭시 A12, A17 등)에서만 정상적으로 동작합니다. 최신형 폰(갤럭시 S26 Ultra, iPhone 16 Pro 등)을 사용 중이시라면 진동 강도는 최강으로 두세요.'라는 안내가 나타납니다. 이 안내는 최신 휴대폰과 구형/보급형 휴대폰이 진동을 만드는 부품(진동 모터)이 서로 다르기 때문입니다.\n구형/보급형 휴대폰은 모터 축에 불균형한 모양의 무게추를 달아 빠르게 회전시키며 진동을 냈습니다.\n최신 휴대폰은 전자석(코일)과 스프링에 추를 매달고 전기 신호로 떨게 만드는 방식입니다.\n옛날 휴대폰은 추를 돌리는 모터라 속도를 정밀하게 제어하려면 PWM(전기를 아주 빠르게 켰다 껐다 하며 조절하는 기술)을 사용해 속도를 조절해야 했습니다. 요즘 휴대폰은 이미 기기 내부에서 전기를 아주 빠르게(보통 1초에 150~200번) 바꿔서 떨게 만듭니다. 웹에서 다루는 navigator.vibrate는 진동의 세기를 조절하는 기능이 없이 끄고 켜기만 가능합니다. 그래서 켜고 끌 수 있는 가장 짧은 시간을 이용해 PWM을 구현하였습니다. 최신 휴대폰에선 휴대폰 진동 제어칩이 1초에 150번 넘게 출렁이는 전기를 PWM하게 되어 드르르르르륵 하는 다소 이상한 느낌이 납니다. 하지만 구형 휴대폰으로 진동 강도를 바꾸면 정상적으로 진동 세기가 바뀌게 됩니다.\nrice jump!는 250Hz의 PWM을 사용합니다. 다만, 기기의 성능 부족 등으로 인하여 250Hz로 스위칭된 가능성은 매우 낮습니다.\n\n음성 관련 설정: rice jump!에서 사용할 음성 모델과 세부 사항을 조정할 수 있습니다.\n기본 마이크 모드: 서바이벌 중 마이크를 일반 마이크로 할 것인지 안내방송 마이크로 할 것인지 설정할 수 있습니다.\n경기 자동 녹화: 서바이벌 도중 경기가 자동으로 찍혀 저장됩니다.\n별명 입력: 서바이벌에서 사용할 나의 별명을 적습니다." },
+            { title: 'rica AI 사용하기', body: "rica AI는 삼성 빅스비, Google 어시스턴트, Apple Siri처럼 지능형 모델입니다. (초반에 Gemini 모델을 도입할 계획이었으나 문제가 많고 작동이 잘 되지 않아 지능형 모델로 제작되었습니다.)\nrica는 일상적인 몇 가지 질문뿐만 아니라 궁금한 것은 웹 검색 결과를 보여줍니다. 웹사이트를 바로 열거나 rice jump!에서 다양한 기능을 사용할 수 있습니다.\nrica를 실행하는 방법은 간단합니다. 아무 화면에서 'rica와 대화하기' 버튼을 누르면 바로 rica 대화 화면으로 넘어갈 수 있습니다.\n\nrica에게 시킬 수 있는 것\n원하는 웹사이트 열기: 원하는 사이트 주소를 말하면 그대로 열어 줍니다. (예: google.com)\nrice jump! 부가 기능 사용: bgm 또는 효과음을 듣거나, 진동 효과를 직접 보거나, 아이템 샵에 가거나, 개발자 공간인 음악 만들기를 실행하는 등의 부가 기능을 사용할 수 있습니다.\n생활에 필요한 질문 몇 가지: 시간 및 날짜, 날씨를 알려 줄 수 있습니다." }
+        ];
+        function initHelpUi() {
+            const btn = document.createElement('button');
+            btn.id = 'help-btn';
+            btn.type = 'button';
+            btn.setAttribute('aria-label', '도움말');
+            btn.title = '도움말';
+            btn.textContent = '?';
+            btn.style.cssText = 'position:fixed;top:8px;right:8px;z-index:800;width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#0f172a;color:#fff;font-weight:800;font-size:18px;cursor:pointer;line-height:30px;padding:0;';
+            document.body.appendChild(btn);
+            const ov = document.createElement('div');
+            ov.id = 'help-overlay';
+            ov.setAttribute('role', 'dialog');
+            ov.setAttribute('aria-label', '도움말');
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:9600;padding:16px;';
+            const panel = document.createElement('div');
+            panel.style.cssText = 'background:#0f172a;border:3px solid #fff;border-radius:14px;padding:18px;width:min(540px,100%);max-height:85vh;overflow:auto;color:#fff;';
+            ov.appendChild(panel);
+            document.body.appendChild(ov);
+            const header = (title, onBack) => {
+                const h = document.createElement('div');
+                h.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:12px;';
+                if (onBack) {
+                    const back = document.createElement('button');
+                    back.type = 'button';
+                    back.textContent = '←';
+                    back.setAttribute('aria-label', '목록으로');
+                    back.style.cssText = 'padding:4px 10px;border-radius:8px;border:2px solid #fff;background:#333;color:#fff;font-weight:800;cursor:pointer;';
+                    back.addEventListener('click', onBack);
+                    h.appendChild(back);
+                }
+                const t = document.createElement('h2');
+                t.textContent = title;
+                t.style.cssText = 'flex:1;font-size:18px;font-weight:800;margin:0;color:#fbbf24;';
+                h.appendChild(t);
+                const x = document.createElement('button');
+                x.type = 'button';
+                x.textContent = '✕';
+                x.setAttribute('aria-label', '닫기');
+                x.style.cssText = 'padding:4px 10px;border-radius:8px;border:2px solid #fff;background:#333;color:#fff;font-weight:800;cursor:pointer;';
+                x.addEventListener('click', closeHelp);
+                h.appendChild(x);
+                return h;
+            };
+            const showList = () => {
+                panel.innerHTML = '';
+                panel.appendChild(header('도움말', null));
+                HELP_TOPICS.forEach((tp, i) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = (i + 1) + '. ' + tp.title;
+                    b.style.cssText = 'display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px;border-radius:10px;border:2px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;';
+                    b.addEventListener('click', () => showTopic(i));
+                    panel.appendChild(b);
+                });
+            };
+            const showTopic = i => {
+                const tp = HELP_TOPICS[i];
+                panel.innerHTML = '';
+                panel.appendChild(header(tp.title, showList));
+                const bodyEl = document.createElement('p');
+                bodyEl.textContent = tp.body;
+                bodyEl.style.cssText = 'white-space:pre-wrap;font-size:14px;line-height:1.7;margin:0 0 14px;color:#e2e8f0;';
+                panel.appendChild(bodyEl);
+                const listen = document.createElement('button');
+                listen.type = 'button';
+                listen.textContent = '🔊';
+                listen.setAttribute('aria-label', '듣기');
+                listen.title = '듣기';
+                listen.style.cssText = 'padding:8px 16px;border-radius:8px;border:2px solid #fff;background:#22d3ee;color:#000;font-weight:800;cursor:pointer;';
+                listen.addEventListener('click', () => rpSpeakText(tp.title + '. ' + tp.body));
+                panel.appendChild(listen);
+                if (tp.link) {
+                    const a = document.createElement('a');
+                    a.href = tp.link.url;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.textContent = tp.link.label;
+                    a.style.cssText = 'display:inline-block;margin-left:10px;padding:8px 16px;border-radius:8px;border:2px solid #fff;background:#ef4444;color:#fff;font-weight:800;text-decoration:none;';
+                    panel.appendChild(a);
+                }
+            };
+            function closeHelp() { ov.style.display = 'none'; }
+            btn.addEventListener('click', () => { showList(); ov.style.display = 'flex'; });
+            ov.addEventListener('click', e => { if (e.target === ov) closeHelp(); });
+        }
+        initHelpUi();
+        (function gateCameraOptions() {
+            const setShown = ok => {
+                ['st-flash-on', 'st-flash-level'].forEach(id => {
+                    const el = document.getElementById(id);
+                    const row = el && (el.closest('.st-row') || el.parentElement);
+                    if (row) row.style.display = ok ? '' : 'none';
+                });
+                const g = document.getElementById('st-graphics');
+                const o32 = g && g.querySelector('option[value="3.2d"]');
+                if (o32) { o32.hidden = !ok; o32.disabled = !ok; }
+                if (!ok && g && g.value === '3.2d') { g.value = '3.1d'; }
+            };
+            if (navigator.permissions && navigator.permissions.query) {
+                navigator.permissions.query({ name: 'camera' }).then(r => setShown(r.state === 'granted')).catch(() => setShown(false));
+            } else {
+                setShown(false);
+            }
+        })();
         const VOICE_LANG_KEY = 'riceVoiceLang';
         let voiceLang = 'auto';
         try { const sv = localStorage.getItem(VOICE_LANG_KEY); if (sv === 'ko' || sv === 'en') voiceLang = sv; } catch (e) {}
@@ -2632,7 +2744,7 @@
         const bossDieAudio = new Audio('보스 죽는 소리.mp3');
         const congratAudio = new Audio('congratulation.wav');
         const zezeiyaAudio = new Audio('제제이야.mp3');
-        const btReadyAudio = new Audio('friend_call.mp3');
+        const btReadyAudio = new Audio('call_friends.mp3');
         const btConnectAudio = new Audio('conacted.mp3');
         const killAudio = new Audio('적을_처치했습니다.mp3');
         const riceGuitarAudio = new Audio('rice_guitar.mp3');
@@ -5400,7 +5512,7 @@
         }
         let flashSteps = null;
         let flashStart = 0;
-        const FLASH_LEVEL = { weak: 0.2, mid: 0.45, strong: 0.7, max: 0.95 };
+        const FLASH_LEVEL = { weak: 0.25, mid: 0.5, strong: 0.75, max: 1 };
         const FLASH_SHOT = [['max', 100], ['strong', 100], ['mid', 100], ['weak', 100]];
         const FLASH_BOLT = [['max', 50], ['none', 300], ['weak', 50], ['strong', 50], ['weak', 50], ['strong', 50], ['weak', 50], ['max', 50]];
         function flashOn() {
@@ -5416,7 +5528,7 @@
             flashStart = performance.now();
         }
         let torchTrack = null;
-        const TORCH_PERIOD_MS = 25;
+        const TORCH_PERIOD_MS = 4;
         async function getTorchTrack() {
             if (torchTrack && torchTrack.readyState === 'live') return torchTrack;
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
@@ -5447,6 +5559,11 @@
                     const end = performance.now() + step[1];
                     const pulse = () => {
                         if (performance.now() >= end) { runStep(); return; }
+                        if (duty >= 1) {
+                            setT(true);
+                            setTimeout(pulse, TORCH_PERIOD_MS);
+                            return;
+                        }
                         if (duty <= 0) {
                             setT(false);
                             setTimeout(pulse, TORCH_PERIOD_MS);
@@ -5475,6 +5592,7 @@
             else runFlash([[lv, 100]]);
         }
         function drawFlashlight() {
+            return;
             if (!flashSteps) return;
             const el = performance.now() - flashStart;
             let t = 0;
@@ -8469,7 +8587,7 @@
             { label: '축하', name: 'congrat', el: congratAudio, play: () => rpPlayAudio(congratAudio) },
             { label: '제제이야', name: 'zezeiya', el: zezeiyaAudio, play: () => rpPlayAudio(zezeiyaAudio) },
             { label: '적을 처치했습니다', name: 'kill', el: killAudio, play: () => rpPlayAudio(killAudio) },
-            { label: '연결 준비', name: 'bt_ready', saveAs: 'friend_call', file: 'friend_call.mp3', play: () => rpPlayAudio(new Audio('friend_call.mp3')) },
+            { label: '연결 준비', name: 'call_friends', file: 'call_friends.mp3', play: () => rpPlayAudio(new Audio('call_friends.mp3')) },
             { label: '연결', name: 'bt_connect', el: btConnectAudio, play: () => rpPlayAudio(btConnectAudio) },
             { label: '보스 죽는 소리', name: 'boss_die', el: bossDieAudio, play: () => rpPlayAudio(bossDieAudio) },
             { label: 'six seven 60초 남음', name: 'six_seven_60s_left', file: 'six seven!(60s left both 50s).mp3', play: () => rpPlayAudio(new Audio('six seven!(60s left both 50s).mp3')) },
@@ -8552,13 +8670,41 @@
                 { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
             );
         }
+        function extractWordTerm(q) {
+            const t = q.trim().replace(/[?!.~]+$/, '').trim();
+            const m = t.match(/^(.+?)\s*(?:이|가|은|는)?\s*(?:무슨\s*뜻|뜻이\s*뭐|뜻은\s*뭐|뜻은|뜻이|뜻|뭐야|뭐예요|뭐에요|뭐냐|무엇이야|무엇이에요|무엇인가요|무엇|뭐지|뭔가요|뭐임)\s*(?:이야|인가요|예요|야|지|냐)?$/);
+            return m ? m[1].trim() : null;
+        }
         function rpGoogleAnswer(q) {
             if (!navigator.onLine) {
                 rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.', true);
                 return;
             }
-            rpAdd('bot', q + '에 대해 찾아봤어요. 보여드릴게요');
-            rpOpenWeb('https://www.google.com/search?igu=1&q=' + encodeURIComponent(q));
+            const word = extractWordTerm(q) || q.replace(/[?!.~]+$/, '').trim();
+            rpAdd('bot', word + '에 대해 찾아봤어요. 보여드릴게요');
+            const wiki = 'https://ko.wikipedia.org';
+            fetch(wiki + '/api/rest_v1/page/summary/' + encodeURIComponent(word.replace(/ /g, '_')))
+                .then(r => (r.ok ? r.json() : null))
+                .then(d => {
+                    if (d && d.extract) {
+                        rpAdd('bot', d.extract);
+                        if (d.content_urls && d.content_urls.desktop) rpAdd('bot', d.content_urls.desktop.page);
+                        return;
+                    }
+                    return fetch(wiki + '/w/api.php?action=opensearch&search=' + encodeURIComponent(word) +
+                        '&limit=3&namespace=0&format=json&origin=*')
+                        .then(r => r.json())
+                        .then(o => {
+                            const titles = (o && o[1]) || [];
+                            const links = (o && o[3]) || [];
+                            if (!titles.length) {
+                                rpAdd('bot', '"' + word + '"에 대한 정보를 찾지 못했어요.');
+                                return;
+                            }
+                            titles.forEach((t, i) => rpAdd('bot', t + ' · ' + links[i]));
+                        });
+                })
+                .catch(() => rpAdd('bot', '검색에 실패했어요. 인터넷 연결을 확인해 주세요.'));
         }
         function rpSpeakText(text) {
             if (typeof window.ricaSpeak !== 'function') return;
@@ -11297,7 +11443,7 @@
     var voiceCalls = {};
     var remoteAudios = {};
     var SERVER_BIG = tx('어라? 서버가 아작났는데요?');
-    var SERVER_SMALL = tx('서버 고치면 될테니 잠시 기다려주세요.');
+    var SERVER_SMALL = tx('서버와 신호가 잡히지 않습니다. 서버가 안정될 때까지 잠시 기다렸다 다시 접속해 보세요. 기다리는 동안 1인 모드로 시작할 수 있습니다.');
     var NET_BIG = tx('인터넷 연결이 끊겼어요');
     var NET_SMALL = tx('화면이나 인터넷 연결을 확인하고 다시 시도해 주세요.');
     var FULL_BIG = tx('서바이벌 인원이 꽉 찼습니다');
@@ -12878,6 +13024,8 @@
         });
     }
     function showError(big, small) {
+        var soloEl = document.getElementById('fr-err-solo');
+        if (soloEl) soloEl.style.display = (big === SERVER_BIG) ? 'block' : 'none';
         playFile('error_cube_sound.mp3');
         hideToast();
         errBig.textContent = tx(big);
@@ -12935,8 +13083,14 @@
             '<img class="fr-err-img" src="error_cube.png" alt="error cube">' +
             '<h2 id="fr-err-big"></h2>' +
             '<p id="fr-err-small"></p>' +
+            '<button id="fr-err-solo" type="button" style="display:none;margin-top:12px;padding:10px 18px;border-radius:8px;border:2px solid #fff;background:#fbbf24;color:#000;font-weight:800;cursor:pointer;">1인 모드로 시작</button>' +
             '<button id="fr-err-close" type="button" aria-label="닫기">✕</button>';
         document.body.appendChild(errBox);
+        document.getElementById('fr-err-solo').addEventListener('click', function () {
+            try { localStorage.setItem('riceJumpPlayMode', 'solo'); } catch (e) {}
+            hideError();
+            document.getElementById('start-btn').click();
+        });
         toastBox = document.createElement('div');
         toastBox.id = 'fr-toast';
         toastBox.hidden = true;
