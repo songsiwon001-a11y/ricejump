@@ -15580,6 +15580,19 @@
       else go();
     });
   }
+  function deviceSpeakAsync(text){
+    return new Promise(res => {
+      if (!window.speechSynthesis) { res(); return; }
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        u.onend = res;
+        u.onerror = res;
+        speechSynthesis.speak(u);
+      } catch (e) { res(); }
+    });
+  }
   let ricaChain = Promise.resolve();
   window.ricaSpeak = function (text, opts, done){
     const fin = typeof done === 'function' ? done : () => {};
@@ -15599,7 +15612,8 @@
       try {
         const s = await ricaSynth(text, opts || {});
         if (s && s.length && ctx) await ricaPlay(s);
-      } catch (e) {}
+        else await deviceSpeakAsync(text);
+      } catch (e) { await deviceSpeakAsync(text); }
     }).then(() => fin());
   };
 })();
