@@ -2725,6 +2725,66 @@
                 setShown(false);
             }
         })();
+        function rpWaitMs(ms) { return new Promise(res => setTimeout(res, ms)); }
+        function rpWaitFile(file) {
+            return new Promise(res => {
+                const a = new Audio(file);
+                a.onended = res;
+                a.onerror = res;
+                a.play().catch(res);
+                setTimeout(res, 60000);
+            });
+        }
+        async function rpMedley() {
+            for (const e of RP_SFX_LIST) {
+                if (e.file) { await rpWaitFile(e.file); continue; }
+                try { e.play(); } catch (err) {}
+                await rpWaitMs(((e.len || 2.5) + 0.3) * 1000);
+            }
+            for (const e of RP_BGM_LIST) {
+                if (e.file) { await rpWaitFile(e.file); continue; }
+                if (e.shop) { startShopMusic(); await rpWaitMs(2500); stopShopMusic(); continue; }
+                if (e.credits) { startCreditsMusic(); await rpWaitMs(5000); stopCreditsMusic(); continue; }
+                if (e.data) {
+                    const d = e.data();
+                    const lens = d.tracks.map(tr => tr.notes.reduce((a, n) => a + n.dur, 0));
+                    playClearOnce(d.tracks);
+                    await rpWaitMs((Math.max(...lens) + 0.5) * 1000);
+                    stopToneSequence();
+                }
+            }
+        }
+        function rpNormText(x) { return String(x).toLowerCase().replace(/[\s!?.~,()\[\]\/\-_]/g, ''); }
+        function rpPlayCardOnce(e, isBgm) {
+            if (e.file) return rpWaitFile(e.file);
+            if (isBgm) {
+                if (e.shop) { startShopMusic(); return rpWaitMs(2500).then(stopShopMusic); }
+                if (e.credits) { startCreditsMusic(); return rpWaitMs(5000).then(stopCreditsMusic); }
+                if (e.data) {
+                    const d = e.data();
+                    const lens = d.tracks.map(tr => tr.notes.reduce((a, n) => a + n.dur, 0));
+                    playClearOnce(d.tracks);
+                    return rpWaitMs((Math.max(...lens) + 0.5) * 1000).then(() => stopToneSequence());
+                }
+                return Promise.resolve();
+            }
+            try { e.play(); } catch (err) {}
+            return rpWaitMs(((e.len || 2.5) + 0.3) * 1000);
+        }
+        function rpFindCard(text) {
+            const t = rpNormText(text);
+            let best = null, bestLen = 0, isBgm = false;
+            const check = (list, bgm) => list.forEach(e => {
+                [e.label, e.name].forEach(k => {
+                    if (!k) return;
+                    const kn = rpNormText(k);
+                    if (kn.length >= 2 && t.indexOf(kn) >= 0 && kn.length > bestLen) { best = e; bestLen = kn.length; isBgm = bgm; }
+                });
+            });
+            check(RP_SFX_LIST, false);
+            check(RP_BGM_LIST, true);
+            return best ? { e: best, isBgm } : null;
+        }
         const VOICE_LANG_KEY = 'riceVoiceLang';
         let voiceLang = 'auto';
         try { const sv = localStorage.getItem(VOICE_LANG_KEY); if (sv === 'ko' || sv === 'en') voiceLang = sv; } catch (e) {}
@@ -8733,7 +8793,7 @@
             try { document.execCommand('copy'); done(); } catch (e) {}
             ta.remove();
         }
-        function rpAdd(role, text) {
+        function rpAdd(role, text, audioFile) {
             const div = document.createElement('div');
             div.className = 'rp-msg ' + role;
             const body = document.createElement('div');
@@ -8755,7 +8815,7 @@
                 listenBtn.setAttribute('aria-label', '듣기');
                 listenBtn.title = '듣기';
                 listenBtn.textContent = '🔊';
-                listenBtn.addEventListener('click', () => rpSpeakText(text));
+                listenBtn.addEventListener('click', () => { if (audioFile) rpPlayAudio(new Audio(audioFile)); else rpSpeakText(text); });
                 bar.appendChild(copyBtn);
                 bar.appendChild(listenBtn);
                 div.appendChild(bar);
@@ -9768,6 +9828,27 @@
             const lower = text.toLowerCase();
             const n = lower.replace(/\s+/g, '').replace(/[!?.~,、。]/g, '');
             const has = (...keys) => keys.some(k => n.includes(k));
+            if (/틀어|들려|불러|재생|켜/.test(n)) {
+                const card = rpFindCard(text);
+                if (card) {
+                    rpAdd('bot', '알겠습니다');
+                    rpPlayCardOnce(card.e, card.isBgm);
+                    return;
+                }
+            }
+            if (n.includes('메들리')) {
+                rpAdd('bot', '알겠습니다. 불러드릴게요🎶');
+                rpMedley();
+                return;
+            }
+            if (n.includes('가오니니사우니니') && n.includes('이상하게')) {
+                rpAdd('bot', '알겠습니다. 가오니니 사우니니 짝 짝 짝짝짝', '가오니니사오니니_lq.mp3');
+                return;
+            }
+            if (n.includes('가오니니사우니니')) {
+                rpAdd('bot', '알겠습니다. 가오니니 사우니니 짝 짝 짝짝짝', '가오니니사우니니.mp3');
+                return;
+            }
             if (/야구|kbo/.test(n)) {
                 const d = new Date();
                 const pad = v => (v < 10 ? '0' : '') + v;
