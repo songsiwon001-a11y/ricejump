@@ -8766,8 +8766,8 @@
                 })
                 .catch(() => rpAdd('bot', '검색에 실패했어요. 인터넷 연결을 확인해 주세요.'));
         }
-        function rpSpeakText(text) {
-            if (typeof window.ricaSpeak !== 'function') return;
+        function rpSpeakText(text, done) {
+            if (typeof window.ricaSpeak !== 'function') { if (done) done(); return; }
             const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
             const opts = {
                 model: (function (m) { return ['device', 'rica', 'plus', 'geun'].indexOf(m) >= 0 ? m : 'rica'; })(g('riceJumpVoice', 'rica')),
@@ -8777,7 +8777,7 @@
                 qual: g('riceJumpVoiceQual', 'hq'),
                 singer: g('riceJumpVoiceSinger', 'rica')
             };
-            window.ricaSpeak(text, opts, () => {});
+            window.ricaSpeak(text, opts, done || (() => {}));
         }
         function rpCopyText(text, btn) {
             const done = () => { btn.title = '복사됨'; setTimeout(() => { btn.title = '복사'; }, 1200); };
@@ -9832,13 +9832,13 @@
                 const card = rpFindCard(text);
                 if (card) {
                     rpAdd('bot', '알겠습니다');
-                    rpPlayCardOnce(card.e, card.isBgm);
+                    rpSpeakText('알겠습니다', () => rpPlayCardOnce(card.e, card.isBgm));
                     return;
                 }
             }
             if (n.includes('메들리')) {
                 rpAdd('bot', '알겠습니다. 불러드릴게요🎶');
-                rpMedley();
+                rpSpeakText('알겠습니다. 불러드릴게요', () => rpMedley());
                 return;
             }
             if (n.includes('가오니니사우니니') && n.includes('이상하게')) {
