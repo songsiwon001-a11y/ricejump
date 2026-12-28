@@ -980,6 +980,15 @@
             </div>
             <h3 class="st-section">서바이벌</h3>
             <div class="st-row">
+            <span>rice call 벨소리</span>
+            <select id="st-ringtone" class="st-select">
+            <option value="1">벨소리1</option>
+            <option value="2">벨소리2</option>
+            <option value="3">벨소리3</option>
+            <option value="4">벨소리4</option>
+                                    </select>
+            </div>
+                        <div class="st-row">
                 <span>기본 마이크 모드</span>
                 <select id="st-mic-mode" class="st-select">
                     <option value="normal">일반 마이크</option>
@@ -1580,7 +1589,7 @@
             clearTimeout(clearTimer);
             clearTimer = setTimeout(() => {
                 if (toneSeqMode === 'clear') stopToneSequence();
-            }, (loop + tail + 0.3) * 1000);
+            }, (tracks[0].once ? loop - 0.5 : loop + tail + 0.3) * 1000);
         }
         const GOOGLE_CLIENT_ID = '318443758123-srkc79jc5s5s8gg56p1r451qmaubijog.apps.googleusercontent.com';
         const LOGIN_PROMPT_KEY = 'riceLoginPromptNextAt';
@@ -3888,14 +3897,12 @@
                 });
             });
         }
-        const STAGE_CLEAR_PIANO = [
-            { vol: -12, notes: S('-:0.1 c4:0.1 d4:0.1 c4:0.1 d4:0.1 e4:0.2 c4:0.1 d4:0.1 c4:0.1 d4:0.1 c4:0.1 d4:0.1 e4:0.2 c4:0.05 c#4:0.05 d4:0.2 d5:0.2 d5:0.2 d5:0.1 a#4:0.1 a4:0.1 g4:0.1 f4:0.2 f4:0.3 a4:0.2 a#4:0.1 a4:0.1 b4:0.1 d5:0.1 c5:0.1 b4:0.1 a4:0.1 g4:0.1 f#4:0.1 g4:0.1 g#4:0.1 a4:0.1 g4:0.1 f4:0.1 e4:0.1 d4:0.1 c#4:0.1 d4:0.1 e4:0.1 g4:0.1 f4:0.1 e4:0.1 d4:0.1 c4:0.8') },
-            { vol: -14, notes: S('-:0.1 g3:0.1 a3:0.1 g3:0.1 a3:0.1 c4:0.2 g3:0.1 a3:0.1 g3:0.1 a3:0.1 g3:0.1 a3:0.1 c4:0.3 a3:0.4 a3:0.4 f3:0.4 f3:0.3 f4:0.2 e4:0.1 f4:0.1 g4:0.1 b4:0.1 a#4:0.1 a4:0.1 f4:0.1 e4:0.1 c5:0.1 e4:0.1 c4:0.1 f4:0.1 e4:0.1 d4:0.1 c4:0.1 b3:0.1 a#3:0.1 b3:0.1 a#3:0.1 b3:0.1 g3:0.1 a3:0.1 b3:0.1 c4:0.1') },
-            { vol: -10, notes: S('c3:0.4 g2:0.4 c3:0.4 g2:0.4 f3:0.4 f3:0.4 f2:0.4 f2:0.4 f2:0.4 f#2:0.4 g2:0.4 a2:0.4 b2:0.4 g2:0.2 b2:0.2 c3:0.2 g2:0.2 c2:0.4') }
+        const STAGE_CLEAR_SQUARE = [
+            { vol: -18, notes: S('c5:0.1 d5:0.1 e5:0.2 g5:0.1 -:0.1 g5:0.3 a5:0.1 g5:0.2 e5:0.2 c5:0.3 d5:0.1 e5:0.2 e5:0.2 d5:0.2 d5:0.2 c5:0.6 -:1') },
+            { vol: -20, notes: S('-:0.2 c5:0.7 f5:0.1 e5:0.2 c5:0.2 g4:0.3 b4:0.1 c5:0.2 c5:0.2 g4:0.2 b4:0.2 e4:0.6 -:1') }
         ];
         function stageClearTracks() {
-            const piano = usesSamples() && sfReady;
-            return STAGE_CLEAR_PIANO.map(t => ({ type: piano ? 'piano' : 'sawtooth', vol: t.vol, notes: t.notes }));
+            return STAGE_CLEAR_SQUARE.map(t => ({ type: 'square', vol: t.vol, notes: t.notes, once: true }));
         }
         let clearTimer = null;
         function playBossClearMusic() {
@@ -3908,7 +3915,7 @@
             clearTimeout(clearTimer);
             clearTimer = setTimeout(() => {
                 if (toneSeqMode === 'clear') stopToneSequence();
-            }, (loop + tail + 0.3) * 1000);
+            }, (tracks[0].once ? loop - 0.5 : loop + tail + 0.3) * 1000);
         }
         function playStageClearMusic() {
             if (!audioCtx) return;
@@ -3921,7 +3928,7 @@
             clearTimeout(clearTimer);
             clearTimer = setTimeout(() => {
                 if (toneSeqMode === 'clear') stopToneSequence();
-            }, (loop + tail + 0.3) * 1000);
+            }, (tracks[0].once ? loop - 0.5 : loop + tail + 0.3) * 1000);
         }
         const BGM_BY_WORLD = [
             {
@@ -3987,6 +3994,7 @@
                 { type: 'sawtooth', vol: -18, notes: BOSS_CLEAR_FOLLOW.map((n, i) => ({ note: n.note, dur: BOSS_CLEAR_LEAD[i] ? BOSS_CLEAR_LEAD[i].dur : 0.3 })) }
             ]
         };
+        BOSS_CLEAR_BGM.tracks = BOSS_CLEAR_BGM.tracks.map(t => ({ type: t.type, vol: t.vol, notes: t.notes.concat(S('-:1')), once: true }));
         const BOSS_BGM = {
             drum: 0.07,
             drumRates: [1],
@@ -4773,44 +4781,150 @@
             startSixSevenVibration();
             stopBGM();
         }
+        let demoPlan = null;
+        let demoSkip = new Set();
+        let demoFocus = null;
+        let demoFocusFrames = 0;
+        let demoLastX = 0;
+        function demoWanted() {
+            const list = [];
+            items.forEach(it => { if (!it.collected && it.type !== 'fake' && it.type !== 'bomb') list.push({ ref: it, item: true }); });
+            bricks.forEach(b => {
+                if (!b.isHit && b.itemType && b.itemType !== 'fake' && b.itemType !== 'bomb' && !b.isSpecial) list.push({ ref: b, item: false });
+            });
+            return list.filter(t => !demoSkip.has(t.ref) && Math.abs(t.ref.x - player.x) < 260);
+        }
+        function demoInput(plan, f) {
+            const jumpAt = plan.wait;
+            let dir = plan.pre;
+            if (plan.jump && f >= jumpAt) dir = f - jumpAt < plan.turn ? plan.d1 : plan.d2;
+            return { dir, up: plan.jump && f === jumpAt };
+        }
+        function demoSimulate(plan, wanted) {
+            const s = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, w: player.width, h: player.height, g: player.isGrounded };
+            const foes = enemies.filter(e => !e.ally && Math.abs(e.x - s.x) < 700).map(e => Object.assign({}, e));
+            const got = new Set();
+            let value = 0, jumped = false, dead = false, frames = 0;
+            const touch = r => s.x < r.x + r.width && s.x + s.w > r.x && s.y < r.y + r.height && s.y + s.h > r.y;
+            for (let f = 0; f < 110 && !dead; f++) {
+                frames = f;
+                const inp = demoInput(plan, f);
+                if (inp.dir < 0) s.vx = -player.speed;
+                else if (inp.dir > 0) s.vx = player.speed;
+                else s.vx *= 0.8;
+                if (inp.up && s.g) { s.vy = player.jumpForce; jumped = true; }
+                s.vy += player.gravity;
+                s.x = Math.max(0, s.x + s.vx);
+                s.y += s.vy;
+                s.g = false;
+                for (const p of platforms) {
+                    if (!touch(p)) continue;
+                    if (s.y - s.vy + s.h <= p.y + 10) { s.y = p.y - s.h; s.vy = 0; s.g = true; }
+                    else {
+                        const px = s.x - s.vx;
+                        if (px + s.w <= p.x) { s.x = p.x - s.w; s.vx = 0; }
+                        else if (px >= p.x + p.width) { s.x = p.x + p.width; s.vx = 0; }
+                        else if (s.vy < 0) { s.y = p.y + p.height; s.vy = 0; }
+                    }
+                }
+                for (const b of bricks) {
+                    if (b.isSpecial || !touch(b)) continue;
+                    const py = s.y - s.vy;
+                    if (py + s.h <= b.y + 10) { s.y = b.y - s.h; s.vy = 0; s.g = true; }
+                    else if (py >= b.y + b.height - 10) {
+                        s.y = b.y + b.height; s.vy = 0;
+                        if (!b.isHit && !got.has(b)) {
+                            got.add(b);
+                            if (b.itemType === 'fake' || b.itemType === 'bomb') value -= 5000;
+                            else if (b.itemType) value += 600;
+                        }
+                    } else {
+                        const px = s.x - s.vx;
+                        if (px + s.w <= b.x) { s.x = b.x - s.w; s.vx = 0; }
+                        else if (px >= b.x + b.width) { s.x = b.x + b.width; s.vx = 0; }
+                    }
+                }
+                for (const it of items) {
+                    if (!it.collected && !got.has(it) && touch(it)) {
+                        got.add(it);
+                        value += it.type === 'fake' || it.type === 'bomb' ? -5000 : 900;
+                    }
+                }
+                for (const e of foes) {
+                    if (e.type === 'normal') {
+                        e.x += e.speed;
+                        if (e.x > e.maxX || e.x < e.minX) e.speed = -e.speed;
+                    } else if (e.type === 'mosquito') {
+                        const dx = s.x + s.w / 2 - e.x - e.width / 2, dy = s.y + s.h / 2 - e.y - e.height / 2;
+                        const dist = Math.hypot(dx, dy) || 1;
+                        if (dist < 700) { e.x += dx / dist * 3; e.y += dy / dist * 3; }
+                    }
+                    const m = 10;
+                    if (!gameState.isGolden && s.x < e.x + e.width + m && s.x + s.w > e.x - m && s.y < e.y + e.height + m && s.y + s.h > e.y - m) dead = true;
+                }
+                if (goal && touch(goal)) { value += 20000; break; }
+                if (s.y > canvas.height) dead = true;
+                if (s.g && f > plan.wait + 2 && (jumped || !plan.jump) && (plan.jump || f >= 24)) break;
+            }
+            let safeAhead = s.g;
+            if (dead) value -= 100000 - frames * 100;
+            else if (!safeAhead) value -= 50000;
+            const target = wanted[0];
+            if (target) {
+                const r = target.ref;
+                const ty = target.item ? r.y : r.y + r.height + 40;
+                if (!got.has(r)) value -= Math.abs(s.x + s.w / 2 - r.x - r.width / 2) + Math.abs(s.y - ty) * 0.3;
+            } else {
+                value += s.x;
+            }
+            return value - frames * 0.5;
+        }
+        function demoMakePlan() {
+            const wanted = demoWanted();
+            const focus = wanted.length ? wanted[0].ref : null;
+            if (focus !== demoFocus) { demoFocus = focus; demoFocusFrames = 0; }
+            const plans = [];
+            [-1, 0, 1].forEach(pre => plans.push({ wait: 0, pre, jump: false, turn: 0, d1: pre, d2: pre }));
+            [0, 3, 6, 10, 15, 22].forEach(wait => [1, 0, -1].forEach(pre => {
+                if (wait === 0 && pre !== 1) return;
+                [1, 0, -1].forEach(d1 => [8, 16, 26, 36, 110].forEach(turn => [1, 0, -1].forEach(d2 => {
+                    if (turn === 110 && d2 !== d1) return;
+                    plans.push({ wait, pre, jump: true, turn, d1, d2 });
+                })));
+            }));
+            let best = null, bestValue = -Infinity;
+            for (const p of plans) {
+                const v = demoSimulate(p, wanted);
+                if (v > bestValue) { bestValue = v; best = p; }
+            }
+            return Object.assign({ f: 0 }, best);
+        }
         function handleDemoAI() {
             if (!gameState.isDemo) return;
-            keys.left = false;
-            keys.right = true;
-            let blockedAhead = false;
-            let gapAhead = true;
-            const playerBottomY = player.y + player.height;
-            for (let p of platforms) {
-                if (p.x < player.x + 140 && p.x + p.width > player.x + 40) {
-                    if (Math.abs(p.y - playerBottomY) < 120) {
-                        gapAhead = false;
-                    }
-                }
-                if (p.x > player.x && p.x < player.x + 80) {
-                    if (player.y + player.height > p.y && player.y < p.y + p.height) {
-                        blockedAhead = true;
-                    }
-                }
+            if (Math.abs(player.x - demoLastX) > 100) { demoPlan = null; demoFocus = null; }
+            demoLastX = player.x;
+            if (demoFocus && ++demoFocusFrames > 240) { demoSkip.add(demoFocus); demoFocus = null; demoPlan = null; }
+            if (player.isGrounded && demoPlan) {
+                const waiting = demoPlan.jump ? demoPlan.f < demoPlan.wait : demoPlan.f >= 6;
+                const landed = demoPlan.jump && demoPlan.f > demoPlan.wait + 2;
+                if (landed || (!demoPlan.jump && waiting) || (demoPlan.jump && waiting && demoPlan.f >= 6)) demoPlan = null;
             }
-            for (let b of bricks) {
-                if (!b.isHit && Math.abs(b.x - player.x) < 25 && player.isGrounded) {
-                    keys.up = true;
-                }
-            }
-            if ((blockedAhead || gapAhead) && player.isGrounded) {
-                if (Math.random() < 0.3) {
-                    keys.up = true;
-                }
-            } else if (!player.isGrounded) {
-                if (Math.random() < 0.2) {
-                    keys.up = false;
-                }
-            }
-            if (gameState.isWaterGun && Math.random() < 0.08) {
-                keys.shoot = true;
-            } else {
-                keys.shoot = false;
-            }
+            if (!demoPlan) demoPlan = demoMakePlan();
+            const inp = demoInput(demoPlan, demoPlan.f++);
+            keys.left = inp.dir < 0;
+            keys.right = inp.dir > 0;
+            keys.up = inp.up;
+            keys.shoot = gameState.isWaterGun && enemies.some(e => {
+                const dx = e.x - player.x;
+                return (player.facingRight ? dx > 0 && dx < 450 : dx < 0 && dx > -450) && player.y + 25 > e.y - 10 && player.y + 25 < e.y + e.height + 10;
+            });
+        }
+        function demoReset() {
+            demoPlan = null;
+            demoFocus = null;
+            demoFocusFrames = 0;
+            demoLastX = player.x;
+            demoSkip = new Set();
         }
         function startAutoDemo() {
             stopTitleMusic();
@@ -4829,10 +4943,11 @@
             player.vy = 0;
             player.isGrounded = false;
             activateWaterGunMode();
+            demoReset();
             if (animationFrameId) cancelAnimationFrame(animationFrameId);
             loop();
-        }
-        function stopAutoDemo() {
+            }
+            function stopAutoDemo() {
             if (!gameState.isDemo) return;
             gameState.isDemo = false;
             gameState.isActive = false;
@@ -5216,8 +5331,10 @@
             }
             if (goal && checkCollision(player, goal)) {
                 if (gameState.isDemo) {
-                    gameState.stage = (gameState.stage % 4) + 1;
+                    gameState.stage = 1;
                     buildLevel();
+                    activateWaterGunMode();
+                    demoReset();
                     player.x = 100;
                     player.y = 100;
                     player.vx = 0;
@@ -8620,7 +8737,233 @@
             { label: '피격', pattern: VIB_HIT },
             { label: '시작', pattern: VIB_START }
         ];
-        const RP_SFX_LIST = [
+        const RING_KEY = 'riceJumpRingtone';
+        const RING_FM23 = 'g2 g3b3 a2 b2 g3b3 g2 c3 g3c4 c3 g2 g3b3 g2 c3 g3c4 c3 g2 g3b3 g2 d3 b2 g2 a2 d2 0.2 c3 0.2 b2 0.2 a2 0.2 g2 g3b3 a2 b2 g3b3 g2 c3 g3c4 c3 g2 g3b3 g2 c3 g3c4 c3 g2 g3b3 g2 c3 d3 d2 g2 g1 0.8';
+        const RING_SONG_CH = {
+            fm1: { wave: 'sine', vol: .25, src: 'd5 0.4 g4 0.2 a4 0.2 b4 0.2 c5 0.2 d5 0.4 g4 0.4 g4 0.4 e5 0.4 c5 0.2 d5 0.2 e5 0.2 f#5 0.2 g5 0.4 g4 0.4 g4 0.4 c5 0.4 d5 0.2 c5 0.2 b4 0.2 a4 0.2 b4 0.4 c5 0.2 b4 0.2 a4 0.2 g4 0.2 f#4 0.4 g4 0.2 a4 0.2 b4 0.2 g4 0.2 c5 0.05s b4 0.05s c5 0.05s b4 0.05s c5 0.05s b4 0.05s c5 0.05s b4 0.05s a4 0.8 d5 0.4 g4 0.2 a4 0.2 b4 0.2 c5 0.2 d5 0.4 g4 0.4 g4 0.4 e5 0.4 c5 0.2 d5 0.2 e5 0.2 f#5 0.2 g5 0.4 g4 0.4 g4 0.4 c5 0.4 d5 0.2 c5 0.2 b4 0.2 a4 0.2 b4 0.4 c5 0.2 b4 0.2 a4 0.2 g4 0.2 a4 0.4 b4 0.2 a4 0.2 g4 0.2 f#4 0.2 g4 1.2' },
+            fm2: { wave: 'tri', vol: .3, src: RING_FM23, part: 0 },
+            fm3: { wave: 'sq', vol: .08, src: RING_FM23, part: 1 }
+        };
+        const RING_WT = { sine: '02132346897586453120', tri: '012345678987654321', sq: '0124565456545654567898765456545654565432120' };
+        const RING_NOISE_POOL = '4625190814645783996795842813625475978528390783927182537201312321237829053728';
+        const ringWaves = {};
+        let ringNoise = null, ringSongCache = null, ringPreviewStop = null;
+        function getRingtone() {
+            try { const v = localStorage.getItem(RING_KEY); return v === '2' || v === '3' || v === '4' ? v : '1'; } catch (e) { return '1'; }
+        }
+        function ringValues(str) { return Array.from(str, ch => (Number(ch) / 9) * 2 - 1); }
+        function ringWave(name) {
+            if (ringWaves[name]) return ringWaves[name];
+            const x = ringValues(RING_WT[name]);
+            const N = x.length, K = Math.floor(N / 2);
+            const real = new Float32Array(K + 1), imag = new Float32Array(K + 1);
+            for (let k = 1; k <= K; k++) {
+                let re = 0, im = 0;
+                for (let n = 0; n < N; n++) {
+                    const a = 2 * Math.PI * k * n / N;
+                    re += x[n] * Math.cos(a);
+                    im -= x[n] * Math.sin(a);
+                }
+                real[k] = 2 / N * re;
+                imag[k] = 2 / N * im;
+            }
+            return (ringWaves[name] = audioCtx.createPeriodicWave(real, imag));
+        }
+        function ringNoiseBuf() {
+            if (ringNoise) return ringNoise;
+            const len = audioCtx.sampleRate;
+            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const d = buf.getChannelData(0);
+            const pool = ringValues(RING_NOISE_POOL);
+            for (let i = 0; i < len; i++) d[i] = pool[Math.floor(Math.random() * pool.length)];
+            return (ringNoise = buf);
+        }
+        function ringSong() {
+            if (ringSongCache) return ringSongCache;
+            const ev = [], lead = [];
+            let total = 0;
+            for (const [key, ch] of Object.entries(RING_SONG_CH)) {
+                const tk = ch.src.trim().split(/\s+/);
+                let at = 0;
+                for (let i = 0; i < tk.length; i++) {
+                    const note = tk[i].match(/[a-g]#?\d/gi)[ch.part || 0];
+                    const d = /^[\d.]+s?$/.test(tk[i + 1] || '') ? parseFloat(tk[++i]) : .4;
+                    if (note) {
+                        ev.push({ t: at, d, hz: noteHz(note), wave: ch.wave, vol: ch.vol });
+                        if (key === 'fm1') lead.push({ t: at, d });
+                    }
+                    at += d;
+                }
+                total = Math.max(total, at);
+            }
+            const b = lead[6];
+            const hits = [
+                { t: lead[1].t, d: .08, vol: .2 },
+                { t: lead[3].t, d: .1, vol: .22, lp: 350 },
+                { t: b.t, d: .07, vol: .2 },
+                { t: b.t + b.d / 2, d: .1, vol: .22, lp: 350 },
+                { t: lead[7].t, d: .07, vol: .2 }
+            ];
+            const cycle = lead[8].t;
+            for (let k = 0; k * cycle < total - 1e-6; k++)
+                hits.forEach(h => ev.push({ t: h.t + k * cycle, d: h.d, vol: h.vol, lp: h.lp, noise: true }));
+            return (ringSongCache = { ev: ev.sort((a, b) => a.t - b.t), total });
+        }
+        const RING_CANON_TICKS = 960;
+        const RING_CANON_CH = [
+            { name: 'fm1', wave: 'sine', vol: 0.25, notes: '0,1182,78,90 1182,1181,76,90 2363,1182,74,90 3545,1181,73,90 4726,1182,71,90 5908,1181,69,90 7089,1182,71,90 8271,1181,73,90 9452,1182,74,90 10634,1181,73,90 11815,1182,71,90 12997,1181,69,90 14178,1182,67,90 15360,1182,66,90 16542,1181,67,90 17723,1182,69,90 18905,295,74,90 19200,295,73,90 19495,296,74,90 19791,295,66,90 20086,296,64,90 20382,295,69,90 20677,295,67,90 20972,296,69,90 21268,295,66,90 21563,295,74,90 21858,296,73,90 22154,295,71,90 22449,296,73,90 22745,295,78,90 23040,295,81,90 23335,296,83,90 23631,295,79,90 23926,296,78,90 24222,295,76,90 24517,295,79,90 24812,296,78,90 25108,295,76,90 25403,295,74,90 25698,296,73,90 25994,295,71,90 26289,296,69,90 26585,295,74,90 26880,295,71,90 27175,37,74,90 27212,37,76,90 27249,37,74,90 27286,37,76,90 27323,37,74,90 27360,37,76,90 27397,37,74,90 27434,37,76,90 27471,37,74,90 27508,37,76,90 27545,37,74,90 27582,36,76,90 27618,37,74,90 27655,37,76,90 27692,37,74,90 27729,37,76,90 27766,37,74,90 27803,37,76,90 27840,37,74,90 27877,37,76,90 27914,37,74,90 27951,37,76,90 27988,37,74,90 28025,37,76,90 28062,36,74,90 28098,37,76,90 28135,37,74,90 28172,37,76,90 28209,37,74,90 28246,37,76,90 28283,37,74,90 28320,37,73,90 28357,295,81,90 28652,148,78,90 28800,148,79,90 28948,295,81,90 29243,148,78,90 29391,147,79,90 29538,148,81,90 29686,148,69,90 29834,148,71,90 29982,147,73,90 30129,148,74,90 30277,148,76,90 30425,147,78,90 30572,148,79,90 30720,295,78,90 31015,148,74,90 31163,148,76,90 31311,295,78,90 31606,148,66,90 31754,148,67,90 31902,147,69,90 32049,148,71,90 32197,148,69,90 32345,147,67,90 32492,148,69,90 32640,148,74,90 32788,147,73,90 32935,148,74,90 33083,295,71,90 33378,148,74,90 33526,148,73,90 33674,295,71,90 33969,148,69,90 34117,148,67,90 34265,147,69,90 34412,148,67,90 34560,148,66,90 34708,147,67,90 34855,148,69,90 35003,148,71,90 35151,147,73,90 35298,148,74,90 35446,296,71,90 35742,147,74,90 35889,148,73,90 36037,295,74,90 36332,148,73,90 36480,148,74,90 36628,147,69,90 36775,148,71,90 36923,148,73,90 37071,147,74,90 37218,148,76,90 37366,148,78,90 37514,148,79,90 37662,147,81,90 37809,296,81,90 38105,147,78,90 38252,148,79,90 38400,295,81,90 38695,148,78,90 38843,148,79,90 38991,147,81,90 39138,148,69,90 39286,148,71,90 39434,148,73,90 39582,147,74,90 39729,148,76,90 39877,148,78,90 40025,147,79,90 40172,296,78,90 40468,147,74,90 40615,148,76,90 40763,295,78,90 41058,148,66,90 41206,148,67,90 41354,148,69,90 41502,147,71,90 41649,148,69,90 41797,148,67,90 41945,147,69,90 42092,148,74,90 42240,148,73,90 42388,147,74,90 42535,296,71,90 42831,147,74,90 42978,148,73,90 43126,296,71,90 43422,147,69,90 43569,148,67,90 43717,148,69,90 43865,147,67,90 44012,148,66,90 44160,148,67,90 44308,147,69,90 44455,148,71,90 44603,148,73,90 44751,147,74,90 44898,296,71,90 45194,148,74,90 45342,147,73,90 45489,296,74,90 45785,147,73,90 45932,148,74,90 46080,148,69,90 46228,147,71,90 46375,148,73,90 46523,148,74,90 46671,147,76,90 46818,148,78,90 46966,148,79,90 47114,148,81,90 47262,886,74,90 48148,295,81,90 48443,295,81,90 48738,296,83,90 49034,295,81,90 49329,296,79,90 49625,886,78,90 50511,295,78,90 50806,296,78,90 51102,295,79,90 51397,295,78,90 51692,296,76,90 51988,295,74,90 52283,295,72,90 52578,296,71,90 52874,295,72,90 53169,296,69,90 53465,295,74,90 53760,295,78,90 54055,296,69,90 54351,295,74,90 54646,296,72,90 54942,295,71,90 55237,295,74,90 55532,1182,73,90 56714,886,74,90 57600,295,81,90 57895,296,81,90 58191,295,83,90 58486,296,81,90 58782,295,79,90 59077,886,78,90 59963,295,78,90 60258,296,78,90 60554,295,79,90 60849,296,78,90 61145,295,76,90 61440,295,74,90 61735,296,72,90 62031,295,71,90 62326,296,72,90 62622,295,69,90 62917,295,74,90 63212,296,78,90 63508,295,69,90 63803,295,74,90 64098,296,72,90 64394,295,71,90 64689,296,74,90 64985,1181,73,90 66166,1182,74,90' },
+            { name: 'fm2', wave: 'tri', vol: 0.3, notes: '9452,1182,78,90 10634,1181,76,90 11815,1182,74,90 12997,1181,73,90 14178,1182,71,90 15360,1182,69,90 16542,1181,71,90 17723,1182,73,90 37809,296,78,90 38105,147,74,90 38252,148,76,90 38400,295,78,90 38695,148,74,90 38843,148,76,90 38991,147,78,90 39138,148,66,90 39286,148,67,90 39434,148,69,90 39582,147,71,90 39729,148,73,90 39877,148,74,90 40025,147,76,90 40172,296,74,90 40468,147,71,90 40615,148,73,90 40763,295,74,90 41058,148,62,90 41206,148,64,90 41354,148,66,90 41502,147,67,90 41649,148,66,90 41797,148,64,90 41945,147,66,90 42092,148,74,90 42240,148,73,90 42388,147,74,90 42535,296,67,90 42831,147,71,90 42978,148,69,90 43126,296,71,90 43422,147,69,90 43569,148,67,90 43717,148,66,90 43865,147,64,90 44012,148,62,90 44160,148,64,90 44308,147,66,90 44455,148,67,90 44603,148,69,90 44751,147,71,90 44898,296,67,90 45194,148,71,90 45342,147,69,90 45489,296,71,90 45785,147,73,90 45932,148,71,90 46080,148,69,90 46228,147,71,90 46375,148,69,90 46523,148,71,90 46671,147,73,90 46818,148,74,90 46966,148,76,90 47114,148,73,90 52578,296,74,90 54942,295,74,90 62031,295,74,90 64394,295,74,90 66166,1182,66,90' },
+            { name: 'fm3', wave: 'sq', vol: 0.08, notes: '66166,1182,62,90' },
+            { name: 'fm4', wave: 'tri', vol: 0.2, notes: '0,295,62,90 295,296,66,90 591,295,69,90 886,296,74,90 1182,295,57,90 1477,295,69,90 1772,296,73,90 2068,295,69,90 2363,295,59,90 2658,296,71,90 2954,295,74,90 3249,296,78,90 3545,295,42,90 3840,295,54,90 4135,296,57,90 4431,295,61,90 4726,296,43,90 5022,295,55,90 5317,295,67,90 5612,296,71,90 5908,295,50,90 6203,295,54,90 6498,296,57,90 6794,295,62,90 7089,296,43,90 7385,295,55,90 7680,295,59,90 7975,296,62,90 8271,295,45,90 8566,296,57,90 8862,295,61,90 9157,295,64,90 9452,296,62,90 9748,295,66,90 10043,295,69,90 10338,296,74,90 10634,295,57,90 10929,296,69,90 11225,295,73,90 11520,295,69,90 11815,296,59,90 12111,295,71,90 12406,296,74,90 12702,295,78,90 12997,295,42,90 13292,296,54,90 13588,295,57,90 13883,295,61,90 14178,296,43,90 14474,295,55,90 14769,296,67,90 15065,295,71,90 15360,295,50,90 15655,296,54,90 15951,295,57,90 16246,296,62,90 16542,295,43,90 16837,295,55,90 17132,296,59,90 17428,295,62,90 17723,295,45,90 18018,296,57,90 18314,295,61,90 18609,296,64,90 18905,295,62,90 19200,295,66,90 19495,296,69,90 19791,295,74,90 20086,296,57,90 20382,295,69,90 20677,295,73,90 20972,296,69,90 21268,295,59,90 21563,295,71,90 21858,296,74,90 22154,295,78,90 22449,296,42,90 22745,295,54,90 23040,295,57,90 23335,296,61,90 23631,295,43,90 23926,296,55,90 24222,295,67,90 24517,295,71,90 24812,296,50,90 25108,295,54,90 25403,295,57,90 25698,296,62,90 25994,295,43,90 26289,296,55,90 26585,295,59,90 26880,295,62,90 27175,296,45,90 27471,295,57,90 27766,296,61,90 28062,295,64,90 28357,295,50,90 28652,296,62,90 28948,295,66,90 29243,295,69,90 29538,296,45,90 29834,295,57,90 30129,296,61,90 30425,295,64,90 30720,295,47,90 31015,296,59,90 31311,295,62,90 31606,296,66,90 31902,295,42,90 32197,295,54,90 32492,296,57,90 32788,295,61,90 33083,295,43,90 33378,296,55,90 33674,295,59,90 33969,296,62,90 34265,295,50,90 34560,295,54,90 34855,296,57,90 35151,295,62,90 35446,296,43,90 35742,295,67,90 36037,295,62,90 36332,296,55,90 36628,295,45,90 36923,295,57,90 37218,296,61,90 37514,295,64,90 37809,296,50,90 38105,295,62,90 38400,295,66,90 38695,296,69,90 38991,295,45,90 39286,296,57,90 39582,295,61,90 39877,295,64,90 40172,296,47,90 40468,295,59,90 40763,295,62,90 41058,296,66,90 41354,295,42,90 41649,296,54,90 41945,295,57,90 42240,295,61,90 42535,296,43,90 42831,295,55,90 43126,296,59,90 43422,295,62,90 43717,295,50,90 44012,296,54,90 44308,295,57,90 44603,295,62,90 44898,296,43,90 45194,295,67,90 45489,296,62,90 45785,295,55,90 46080,295,45,90 46375,296,57,90 46671,295,61,90 46966,296,64,90 47262,295,38,90 47557,295,50,90 47852,296,54,90 48148,295,57,90 48443,295,45,90 48738,296,57,90 49034,295,61,90 49329,296,64,90 49625,295,47,90 49920,295,59,90 50215,296,62,90 50511,295,66,90 50806,296,42,90 51102,295,54,90 51397,295,57,90 51692,296,61,90 51988,295,43,90 52283,295,55,90 52578,296,59,90 52874,295,62,90 53169,296,50,90 53465,295,54,90 53760,295,57,90 54055,296,62,90 54351,295,43,90 54646,296,55,90 54942,295,59,90 55237,295,62,90 55532,296,45,90 55828,295,57,90 56123,295,61,90 56418,296,64,90 56714,295,38,90 57009,296,50,90 57305,295,54,90 57600,295,57,90 57895,296,45,90 58191,295,57,90 58486,296,61,90 58782,295,64,90 59077,295,47,90 59372,296,59,90 59668,295,62,90 59963,295,66,90 60258,296,42,90 60554,295,54,90 60849,296,57,90 61145,295,61,90 61440,295,43,90 61735,296,55,90 62031,295,59,90 62326,296,62,90 62622,295,50,90 62917,295,54,90 63212,296,57,90 63508,295,62,90 63803,295,43,90 64098,296,55,90 64394,295,59,90 64689,296,62,90 64985,295,45,90 65280,295,57,90 65575,296,61,90 65871,295,64,90 66166,1182,50,90' },
+        ];
+        let ringCanonCache = null;
+        function ringCanon() {
+            if (ringCanonCache) return ringCanonCache;
+            const ev = [];
+            let total = 0;
+            RING_CANON_CH.forEach(ch => ch.notes.split(' ').forEach(item => {
+                const [start, len, midi, vel] = item.split(',').map(Number);
+                const t = start / RING_CANON_TICKS, d = len / RING_CANON_TICKS;
+                ev.push({ t, d, hz: 440 * Math.pow(2, (midi - 69) / 12), wave: ch.wave, vol: ch.vol * vel / 100 });
+                total = Math.max(total, t + d);
+            }));
+            return (ringCanonCache = { ev: ev.sort((a, b) => a.t - b.t), total });
+        }
+        const RING4_CH = [
+            { wave: 'sine', vol: .25, notes: 'b4:0.2 b4:0.2 d5:0.2 d5:0.2 g5:0.2 g5:0.2 b5:0.2 b5:0.2 d6:0.1 c6:0.1 d6:0.1 c6:0.1 a5:0.4 d6:0.1 c6:0.1 d6:0.1 c6:0.1 a5:0.4 b4:0.2 b4:0.2 d5:0.2 d5:0.2 g5:0.2 g5:0.2 b5:0.2 b5:0.2 d6:0.1 c6:0.1 d6:0.1 c6:0.1 a5:0.2 a5:0.1 b5:0.1 g5:0.8' },
+            { wave: 'tri', vol: .3, notes: 'g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 d3:0.2 d3:0.2 d3:0.2 d3:0.2 d3:0.2 d3:0.2 d3:0.2 d3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 g3:0.2 d3:0.2 d3:0.2 d3:0.2 d3:0.2 g3:0.2 d3:0.2 g2:0.4' },
+            { wave: 'sq', vol: .08, notes: 'b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 c4:0.2 c4:0.2 c4:0.2 c4:0.2 c4:0.2 c4:0.2 c4:0.2 c4:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 b3:0.2 c4:0.2 c4:0.2 c4:0.2 c4:0.2 b3:0.2 b3:0.2 b3:0.4' }
+        ];
+        let ring4Cache = null;
+        function ring4() {
+            if (ring4Cache) return ring4Cache;
+            const ev = [];
+            let total = 0;
+            RING4_CH.forEach(ch => {
+                let t = 0;
+                ch.notes.split(' ').forEach(item => {
+                    const [note, len] = item.split(':');
+                    const d = parseFloat(len);
+                    if (note !== '-') ev.push({ t, d, hz: noteHz(note), wave: ch.wave, vol: ch.vol });
+                    t += d;
+                });
+                total = Math.max(total, t);
+            });
+            return (ring4Cache = { ev: ev.sort((a, b) => a.t - b.t), total: Math.round(total * 1000) / 1000 });
+        }
+        function ringMusic() { const v = getRingtone(); return v === '4' ? ring4() : v === '3' ? ringCanon() : ringSong(); }
+        function ringSongNote(e, out, t) {
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(e.vol, t);
+            g.gain.linearRampToValueAtTime(.0001, t + e.d);
+            let src, last = g;
+            if (e.noise) {
+                src = audioCtx.createBufferSource();
+                src.buffer = ringNoiseBuf();
+                if (e.lp) {
+                    last = audioCtx.createBiquadFilter();
+                    last.type = 'lowpass';
+                    last.frequency.value = e.lp;
+                    g.connect(last);
+                }
+            } else {
+                src = audioCtx.createOscillator();
+                src.setPeriodicWave(ringWave(e.wave));
+                src.frequency.value = e.hz;
+            }
+            src.connect(g);
+            last.connect(out);
+            src.start(t);
+            src.stop(t + e.d + .02);
+        }
+        function startRingSong(once) {
+            let out = audioCtx.createGain(), timer = null, end = null, i = 0;
+            out.gain.value = .5;
+            out.connect(masterGain);
+            const song = ringMusic();
+            let base = audioCtx.currentTime + .05;
+            const stop = () => {
+                clearInterval(timer);
+                clearTimeout(end);
+                if (out) { out.disconnect(); out = null; }
+            };
+            const pump = () => {
+                while (out && i < song.ev.length) {
+                    const e = song.ev[i], at = base + e.t;
+                    if (at >= audioCtx.currentTime + .25) break;
+                    ringSongNote(e, out, Math.max(at, audioCtx.currentTime));
+                    i++;
+                    if (i === song.ev.length && !once) { i = 0; base += song.total; }
+                }
+            };
+            timer = setInterval(pump, 80);
+            pump();
+            if (once) end = setTimeout(stop, (song.total + .3) * 1000);
+            return stop;
+        }
+        function ringPreviewLen() { return getRingtone() === '1' ? 4 : ringMusic().total + .3; }
+        function stopRingPreview() {
+            if (ringPreviewStop) { ringPreviewStop(); ringPreviewStop = null; }
+        }
+        function playRingPreview() {
+            stopRingPreview();
+            const hadTitle = !!titleMusicInterval;
+            if (hadTitle) stopTitleMusic();
+            const stop = startCallTone('ring', 2);
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                clearTimeout(wait);
+                stop();
+                if (hadTitle && !titleMusicInterval) playTitleMusic();
+            };
+            const wait = setTimeout(finish, ringPreviewLen() * 1000);
+            ringPreviewStop = finish;
+        }
+        function playCallBurst(kind, out) {
+                    const t0 = audioCtx.currentTime + 0.03;
+                    const tone = (type, freq, start, dur, vol) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = type;
+                        o.frequency.setValueAtTime(freq, start);
+                        g.gain.setValueAtTime(0, start);
+                        g.gain.linearRampToValueAtTime(vol, start + 0.004);
+                        g.gain.setValueAtTime(vol, start + dur - 0.004);
+                        g.gain.linearRampToValueAtTime(0, start + dur);
+                        o.connect(g); g.connect(out);
+                        o.start(start); o.stop(start + dur + 0.02);
+                    };
+                    if (kind === 'ringback') {
+                        tone('sine', 440, t0, 1, 0.15);
+                        tone('sine', 480, t0, 1, 0.15);
+                    } else {
+                        for (let i = 0; i < 16; i++) tone('square', noteHz(i % 2 ? 'c#5' : 'a4'), t0 + i * 0.0625, 0.0625, 0.12);
+                    }
+                }
+                function startCallTone(kind, times) {
+                    let out = null, timer = null, count = 0;
+                    const stop = () => {
+                        clearInterval(timer);
+                        if (out) { try { out.disconnect(); } catch (e) {} out = null; }
+                    };
+                    try { if (!audioCtx) initAudio(); } catch (e) {}
+                    if (!soundEnabled || !audioCtx || !masterGain) return stop;
+                    if (kind === 'ring' && getRingtone() !== '1') return startRingSong(!!times);
+                    out = audioCtx.createGain();
+                    out.connect(masterGain);
+                    const burst = () => {
+                        if (!out) return;
+                        playCallBurst(kind, out);
+                        count++;
+                        if (times && count >= times) clearInterval(timer);
+                    };
+                    timer = setInterval(burst, 3000);
+                    burst();
+                    return stop;
+                }
+                const RP_SFX_LIST = [
             { label: '안녕하세요', name: 'hello', el: helloAudio, play: () => rpPlayAudio(helloAudio) },
             { label: 'six seven', name: 'six_seven', file: voiceSrc('six'), play: () => rpPlayAudio(new Audio(voiceSrc('six'))) },
             { label: 'six seven 효과음', name: 'six_seven_sfx', play: () => playSynthSound('six_seven') },
@@ -8662,7 +9005,9 @@
             { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() },
             { label: '스테이지 클리어', name: 'stage_clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }), play: () => playClearOnce(stageClearTracks()) },
             { label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM, play: () => playClearOnce(BOSS_CLEAR_BGM.tracks) },
-            { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() },
+                        { label: '통화 연결', name: 'call_ringback', len: 4, play: () => { startCallTone('ringback', 2); } },
+                        { label: '전화벨', name: 'phone_ring', get len() { return ringPreviewLen(); }, play: () => playRingPreview() },
+                        { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() },
             { label: '리프트', name: 'lift', len: 6, play: () => { initAudio(); playLiftSound(audioCtx.currentTime + 0.05, 5); } },
             { label: '종착역 경보기', name: 'last_station_alarm', len: 32, play: () => playLastStationAlarm() },
             { label: '미끄럼틀', name: 'slide', file: 'down.mp3', play: () => rpPlayAudio(new Audio('down.mp3')) },
@@ -9841,11 +10186,11 @@
                 rpSpeakText('알겠습니다. 불러드릴게요', () => rpMedley());
                 return;
             }
-            if (n.includes('가오니니사우니니') && n.includes('이상하게')) {
+            if (/[가기]오니니/.test(n) && n.includes('이상하게')) {
                 rpAdd('bot', '알겠습니다. 가오니니 사우니니 짝 짝 짝짝짝', '가오니니사오니니_lq.mp3');
                 return;
             }
-            if (n.includes('가오니니사우니니')) {
+            if (/[가기]오니니/.test(n)) {
                 rpAdd('bot', '알겠습니다. 가오니니 사우니니 짝 짝 짝짝짝', '가오니니사우니니.mp3');
                 return;
             }
@@ -10053,6 +10398,7 @@
         function closeSettings() {
             if (!settingsOpen) return;
             settingsOpen = false;
+            stopRingPreview();
             stOverlay.hidden = true;
             const r = settingsRestore;
             settingsRestore = null;
@@ -11307,6 +11653,15 @@
         }
         #fr-go[hidden] { display: none; }
         #fr-panel-text { white-space: pre-line; }
+        #fr-call { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(280px, 86%); max-height: 80%; overflow-y: auto; padding: 14px; text-align: center; color: #fff; background: rgba(15, 23, 42, 0.95); border: 3px solid #34d399; border-radius: 12px; }
+        #fr-call[hidden] { display: none; }
+        #fr-call p { margin: 10px 0; }
+        #fr-call select { padding: 4px 8px; margin-bottom: 6px; }
+        #fr-call.talk { left: auto; right: 8px; top: 64px; transform: none; width: 200px; }
+        #fr-call video { display: block; margin: 0 auto 6px; background: #000; border-radius: 8px; object-fit: cover; }
+        #fr-call .fr-call-remote { width: 100%; aspect-ratio: 4 / 3; }
+        #fr-call .fr-call-local { width: 45%; aspect-ratio: 4 / 3; transform: scaleX(-1); }
+        #fr-call button { margin: 4px; padding: 8px 16px; color: #fff; background: #047857; border: 2px solid #34d399; border-radius: 8px; cursor: pointer; }
         #fr-tools {
             position: absolute;
             top: 56px;
@@ -11563,6 +11918,205 @@
             if (Number(k) !== exceptPid) send(clientConns[k], msg);
         });
     }
+    var riceCall = null;
+    var callBox = null;
+    function callShow(text, buttons, extra, video) {
+    if (!callBox) {
+    callBox = document.createElement('div');
+    callBox.id = 'fr-call';
+    overlay.appendChild(callBox);
+    }
+    callBox.textContent = '';
+    var h = document.createElement('b');
+    h.textContent = video ? 'rice call · ' + tx('영상통화') : 'rice call';
+callBox.className = '';
+    var msg = document.createElement('p');
+    msg.setAttribute('data-nolang', '');
+    msg.textContent = text;
+    callBox.appendChild(h);
+    callBox.appendChild(msg);
+if (extra) callBox.appendChild(extra);
+    buttons.forEach(function (bt) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.textContent = bt[0];
+    el.addEventListener('click', function () { el.blur(); bt[1](); });
+    callBox.appendChild(el);
+    });
+    callBox.hidden = false;
+    }
+    function callHide() {
+    if (callBox) callBox.hidden = true;
+    }
+    function callSend(k, to, video) {
+toHost({ t: 'call', k: k, to: to, from: myPid, video: !!video });
+    }
+    function callPickList() {
+    if (mode !== 'playing') return;
+    var list = [];
+    Object.keys(players).forEach(function (key) {
+    var p = players[key];
+    if (p.pid === myPid || p.left || !p.pr) return;
+    list.push([p.nick, function () { callAsk(p.pid); }]);
+    });
+    list.push([tx('닫기'), callHide]);
+    callShow(list.length > 1 ? tx('전화할 친구를 선택하세요.') : tx('전화할 수 있는 친구가 없어요.'), list);
+    }
+    function callAsk(pid) {
+var p = players[pid];
+if (!p || p.left) return callPickList();
+var row = document.createElement('label');
+row.textContent = tx('전화 방식') + ' ';
+var sel = document.createElement('select');
+[['voice', '전화'], ['video', '영상통화']].forEach(function (o) {
+var op = document.createElement('option');
+op.value = o[0];
+op.textContent = tx(o[1]);
+sel.appendChild(op);
+});
+row.appendChild(sel);
+callShow(p.nick + tx('에게 전화를 거시겠습니까?'), [
+[tx('걸기'), function () { callDial(pid, sel.value === 'video'); }],
+[tx('취소'), callHide]
+], row);
+}
+function callNew(pid, state, video) {
+riceCall = { pid: pid, pr: players[pid].pr, nick: players[pid].nick, state: state, video: !!video, track: null, stream: null, ready: null, vcall: null, localEl: null, remoteEl: null, stop: null, timer: null };
+if (video) {
+riceCall.remoteEl = callVideoEl('fr-call-remote');
+riceCall.localEl = callVideoEl('fr-call-local');
+}
+riceCall.timer = setInterval(function () {
+if (!riceCall) return;
+var o = players[riceCall.pid];
+if (mode !== 'playing' || !o || o.left) callEnd(true);
+}, 500);
+}
+function callVideoEl(cls) {
+var v = document.createElement('video');
+v.className = cls;
+v.autoplay = true;
+v.muted = true;
+v.setAttribute('playsinline', '');
+return v;
+}
+function callPlay(el, stream) {
+el.srcObject = stream;
+var pr = el.play();
+if (pr && pr.catch) pr.catch(function () {});
+}
+function callMedia() {
+var c = riceCall;
+var note = function (text) { if (riceCall === c) sysMsg(tx(text)); };
+var md = navigator.mediaDevices;
+var get;
+if (!md || !md.getUserMedia) get = Promise.reject(new Error('media'));
+else if (!c.video) get = md.getUserMedia({ audio: true });
+else get = md.getUserMedia({ audio: true, video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } } }).catch(function () {
+note('카메라를 켤 수 없어요. 브라우저에서 카메라 권한을 허용해 주세요.');
+return md.getUserMedia({ audio: true });
+});
+c.ready = get.then(function (stream) {
+if (riceCall !== c) {
+stream.getTracks().forEach(function (t) { t.stop(); });
+return null;
+}
+c.stream = stream;
+c.track = stream.getAudioTracks()[0];
+applyMic();
+var cams = stream.getVideoTracks();
+if (!cams.length) return null;
+var view = new MediaStream(cams);
+callPlay(c.localEl, view);
+return view;
+}).catch(function () {
+note('마이크를 켤 수 없어요. 브라우저에서 마이크 권한을 허용해 주세요.');
+return null;
+});
+}
+function callBlankVideo() {
+var cv = document.createElement('canvas');
+cv.width = 2;
+cv.height = 2;
+cv.getContext('2d').fillRect(0, 0, 2, 2);
+return cv.captureStream ? cv.captureStream(1) : new MediaStream();
+}
+function callVideoBind(c, call) {
+c.vcall = call;
+call.on('stream', function (rs) { if (riceCall === c) callPlay(c.remoteEl, rs); });
+}
+function callVideoStart() {
+var c = riceCall;
+c.ready.then(function (view) {
+if (riceCall !== c || !gamePeer) return;
+var call = gamePeer.call(c.pr, view || callBlankVideo(), { metadata: { kind: 'rice-video' } });
+if (call) callVideoBind(c, call);
+});
+}
+function onVideoCall(call) {
+var c = riceCall;
+if (!c || !c.video || c.state !== 'talk' || call.peer !== c.pr) { call.close(); return; }
+callVideoBind(c, call);
+c.ready.then(function (view) {
+if (riceCall === c) call.answer(view || undefined);
+});
+}
+function callDial(pid, video) {
+if (riceCall || mode !== 'playing' || !players[pid] || players[pid].left) return callHide();
+callNew(pid, 'out', video);
+riceCall.stop = startCallTone('ringback');
+callShow(riceCall.nick + tx('에게 전화를 거는 중...'), [[tx('취소'), function () { callEnd(true); }]], null, video);
+callMedia();
+callSend('ring', pid, video);
+}
+function callTalk() {
+    if (riceCall.stop) { riceCall.stop(); riceCall.stop = null; }
+    if (riceCall.bgmOff) { riceCall.bgmOff = false; bgmWorld = -1; }
+    riceCall.state = 'talk';
+    applyMic();
+    var views = null;
+if (riceCall.video) {
+views = document.createElement('div');
+views.appendChild(riceCall.remoteEl);
+views.appendChild(riceCall.localEl);
+}
+callShow(riceCall.nick + tx('님과 통화 중'), [[tx('끊기'), function () { callEnd(true); }]], views, riceCall.video);
+callBox.className = 'talk';
+    }
+    function callEnd(tell, note) {
+    var c = riceCall;
+    if (!c) return callHide();
+    riceCall = null;
+    clearInterval(c.timer);
+    if (c.stop) c.stop();
+    if (c.bgmOff) bgmWorld = -1;
+    if (c.vcall) { try { c.vcall.close(); } catch (e) {} }
+if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
+    applyMic();
+    callHide();
+    if (tell) callSend('end', c.pid);
+    if (note) callShow(note, [[tx('닫기'), callHide]]);
+    }
+    function onCallMsg(m) {
+    var from = m.from;
+    if (m.k === 'ring') {
+    if (riceCall || mode !== 'playing' || !players[from]) { callSend('busy', from); return; }
+    callNew(from, 'in', m.video);
+    if (getRingtone() !== '1') { stopBGM(); riceCall.bgmOff = true; }
+    riceCall.stop = startCallTone('ring');
+    closeChat();
+    callShow(riceCall.nick + tx('님이 전화를 걸었습니다.'), [
+    [tx('받기'), function () { callTalk(); callMedia(); callSend('accept', from); }],
+    [tx('거절'), function () { callSend('reject', from); callEnd(false); }]
+], null, riceCall.video);
+    return;
+    }
+    if (!riceCall || riceCall.pid !== from) return;
+    if (m.k === 'accept' && riceCall.state === 'out') { callTalk(); if (riceCall.video) callVideoStart(); }
+    else if (m.k === 'reject') callEnd(false, tx('전화가 거절되었어요.'));
+    else if (m.k === 'busy') callEnd(false, tx('상대방이 통화 중이에요.'));
+    else if (m.k === 'end') callEnd(false, tx('전화가 끊겼어요.'));
+    }
     function toHost(msg) {
         if (isHost) hostHandle(msg, myPid);
         else send(hostConn, msg);
@@ -11664,9 +12218,13 @@
         } else if (m.t === 'shot') {
             if (from !== myPid) addBullet(m.b);
             bcast(m, from);
+        } else if (m.t === 'call') {
+        m.from = from;
+        if (m.to === myPid) onCallMsg(m);
+        else send(clientConns[m.to], m);
         } else if (m.t === 'bx') {
-            removeBullet(m.id);
-            bcast(m, from);
+        removeBullet(m.id);
+        bcast(m, from);
         } else if (m.t === 'ann') {
             var am = { t: 'ann', k: m.k, text: String(m.text || '').slice(0, 120) };
             bcast(am);
@@ -11705,8 +12263,10 @@
         } else if (m.t === 'full') {
             showError(FULL_BIG, FULL_SMALL);
             mode = 'gone';
+        } else if (m.t === 'call') {
+        onCallMsg(m);
         } else if (m.t === 'start') {
-            players = {};
+        players = {};
             m.pl.forEach(function (r) {
                 var p = makePlayer(r.i, r.n);
                 p.color = r.c;
@@ -13368,6 +13928,7 @@
             var sender = pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'audio'; })[0];
             if (!sender) return;
             var t = micOn && micTrack ? micTrack : getSilentTrack();
+            if (riceCall && riceCall.state === 'talk') t = k === riceCall.pr && riceCall.track ? riceCall.track : getSilentTrack();
             sender.replaceTrack(t).catch(function () {});
         });
     }
@@ -13380,7 +13941,8 @@
     }
     function bindVoice(p) {
         p.on('call', function (c) {
-            try { c.answer(silentStream()); } catch (e) {}
+        if (c.metadata && c.metadata.kind === 'rice-video') { onVideoCall(c); return; }
+        try { c.answer(silentStream()); } catch (e) {}
             attachCall(c);
         });
     }
@@ -13434,7 +13996,9 @@
         });
     }
     function teardownVoice() {
-        Object.keys(voiceCalls).forEach(function (k) {
+    callEnd(false);
+    callHide();
+            Object.keys(voiceCalls).forEach(function (k) {
             try { voiceCalls[k].close(); } catch (e) {}
         });
         voiceCalls = {};
@@ -13470,7 +14034,7 @@
             '<canvas id="fr-canvas" width="1280" height="720"></canvas>' +
             '<button id="fr-exit" type="button" aria-label="닫기">✕</button>' +
             '<button id="fr-go" type="button" hidden>이 친구들과 시작</button>' +
-            '<div id="fr-tools"><button id="fr-chat-btn" type="button" aria-label="채팅">✏</button><button id="fr-mic-btn" type="button" aria-label="마이크">🎤</button><button id="fr-ann-btn" type="button" aria-label="안내방송">🎛</button></div>' +
+            '<div id="fr-tools"><button id="fr-chat-btn" type="button" aria-label="채팅">✏</button><button id="fr-mic-btn" type="button" aria-label="마이크">🎤</button><button id="fr-call-btn" type="button" aria-label="rice call">📞</button><button id="fr-ann-btn" type="button" aria-label="안내방송">🎛</button></div>' +
             '<div id="fr-chat" hidden><div class="fr-chat-head"><span>채팅</span><button id="fr-chat-close" type="button" aria-label="닫기">✕</button></div><div id="fr-chat-log"></div><div class="fr-chat-row"><input id="fr-chat-input" type="text" maxlength="120" placeholder="메시지를 입력하세요" autocomplete="off"><button id="fr-chat-send" type="button" aria-label="보내기">✈</button></div></div>' +
             '<div id="fr-panel" hidden><button id="fr-panel-close" type="button" aria-label="닫기">✕</button><p id="fr-panel-text"></p></div>' +
             '<div id="fr-controls" hidden>' +
@@ -13512,6 +14076,10 @@
             else if (e.key === 'Escape') { closeChat(); }
         });
         document.getElementById('fr-panel-close').addEventListener('click', closeAll);
+        document.getElementById('fr-call-btn').addEventListener('click', function () {
+        this.blur();
+        if (mode === 'playing' && !riceCall) callPickList();
+        });
         bindHold('fr-left', 'l');
         bindHold('fr-right', 'r');
         bindHold('fr-jump', 'j');
@@ -13538,7 +14106,15 @@
         if (friendBtn) friendBtn.addEventListener('click', startHost);
     }
     function bindSettings() {
-        var input = document.getElementById('st-nick');
+    var ringSel = document.getElementById('st-ringtone');
+    if (ringSel) {
+    ringSel.value = getRingtone();
+    ringSel.addEventListener('change', function () {
+    try { localStorage.setItem(RING_KEY, ringSel.value); } catch (e) {}
+    playRingPreview();
+    });
+    }
+            var input = document.getElementById('st-nick');
         var save = document.getElementById('st-nick-save');
         if (!input || !save) return;
         input.value = getNick();
@@ -13585,8 +14161,15 @@
             e.stopImmediatePropagation();
             return;
         }
+        if (e.key === 'Escape' && callBox && !callBox.hidden && !riceCall) {
+        callHide();
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+        }
         if (!e.repeat && !chatOpen && (e.key === 'c' || e.key === 'C')) {
-            openChat();
+        if (mode === 'playing') { if (!riceCall) callPickList(); }
+        else openChat();
             e.preventDefault();
             e.stopImmediatePropagation();
             return;
