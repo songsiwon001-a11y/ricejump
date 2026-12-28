@@ -865,7 +865,39 @@
             <span id="ed-status" class="ed-status"></span>
         </div>
     </div>
-    <div id="st-overlay" class="rp-overlay" hidden>
+    <div id="rcs-overlay" class="rp-overlay" hidden>
+<div class="st-modal">
+<button id="rcs-close" class="rp-close" type="button" aria-label="닫기">✕</button>
+<h2 class="st-title">rice call 설정</h2>
+<div class="st-row">
+<span>벨소리</span>
+<select id="rcs-ringtone" class="st-select">
+<option value="1">벨소리1</option>
+<option value="2">벨소리2</option>
+<option value="3">벨소리3</option>
+<option value="4">벨소리4</option>
+</select>
+</div>
+<div class="st-row">
+<span>진동</span>
+<select id="rcs-vib" class="st-select">
+<option value="basic">기본 진동</option>
+<option value="fast">고속 진동</option>
+<option value="sos">SOS</option>
+</select>
+</div>
+<div class="st-row">
+<span>통화 연결음</span>
+<select id="rcs-ringback" class="st-select">
+<option value="1">연결음1</option>
+<option value="2">연결음2</option>
+<option value="3">연결음3</option>
+<option value="4">연결음4</option>
+</select>
+</div>
+</div>
+</div>
+<div id="st-overlay" class="rp-overlay" hidden>
         <div class="st-modal">
             <button id="st-close" class="rp-close" type="button" aria-label="닫기">✕</button>
             <h2 class="st-title">설정</h2>
@@ -980,15 +1012,6 @@
             </div>
             <h3 class="st-section">서바이벌</h3>
             <div class="st-row">
-            <span>rice call 벨소리</span>
-            <select id="st-ringtone" class="st-select">
-            <option value="1">벨소리1</option>
-            <option value="2">벨소리2</option>
-            <option value="3">벨소리3</option>
-            <option value="4">벨소리4</option>
-                                    </select>
-            </div>
-                        <div class="st-row">
                 <span>기본 마이크 모드</span>
                 <select id="st-mic-mode" class="st-select">
                     <option value="normal">일반 마이크</option>
@@ -8851,7 +8874,31 @@
             });
             return (ring4Cache = { ev: ev.sort((a, b) => a.t - b.t), total: Math.round(total * 1000) / 1000 });
         }
-        function ringMusic() { const v = getRingtone(); return v === '4' ? ring4() : v === '3' ? ringCanon() : ringSong(); }
+        const RINGBACK_KEY = 'riceJumpRingback';
+        const CALL_VIB_KEY = 'riceJumpCallVib';
+        function getRingback() {
+        try { const v = localStorage.getItem(RINGBACK_KEY); return v === '2' || v === '3' || v === '4' ? v : '1'; } catch (e) { return '1'; }
+        }
+        function getCallVib() {
+        try { const v = localStorage.getItem(CALL_VIB_KEY); return v === 'fast' || v === 'sos' ? v : 'basic'; } catch (e) { return 'basic'; }
+        }
+        function callChoice(kind) { return kind === 'ringback' ? getRingback() : getRingtone(); }
+        function callVibCycle(type) {
+        if (type === 'fast') return { pattern: Array(24).fill(125), period: 3000 };
+        if (type === 'sos') {
+        const S = [150, 150, 150, 150, 150], O = [450, 150, 450, 150, 450];
+        const pattern = [...S, 450, ...O, 450, ...S];
+        return { pattern, period: pattern.reduce((a, b) => a + b, 0) + 1050 };
+        }
+        return { pattern: [1000], period: 3000 };
+        }
+        function startCallVib() {
+        const c = callVibCycle(getCallVib());
+        vib(c.pattern);
+        const timer = setInterval(() => vib(c.pattern), c.period);
+        return () => { clearInterval(timer); vib(0); };
+        }
+        function ringMusic(v) { return v === '4' ? ring4() : v === '3' ? ringCanon() : ringSong(); }
         function ringSongNote(e, out, t) {
             const g = audioCtx.createGain();
             g.gain.setValueAtTime(e.vol, t);
@@ -8876,11 +8923,11 @@
             src.start(t);
             src.stop(t + e.d + .02);
         }
-        function startRingSong(once) {
+        function startRingSong(once, choice) {
             let out = audioCtx.createGain(), timer = null, end = null, i = 0;
             out.gain.value = .5;
             out.connect(masterGain);
-            const song = ringMusic();
+            const song = ringMusic(choice);
             let base = audioCtx.currentTime + .05;
             const stop = () => {
                 clearInterval(timer);
@@ -8901,15 +8948,15 @@
             if (once) end = setTimeout(stop, (song.total + .3) * 1000);
             return stop;
         }
-        function ringPreviewLen() { return getRingtone() === '1' ? 4 : ringMusic().total + .3; }
+        function ringPreviewLen(kind) { const v = callChoice(kind); return v === '1' ? 4 : ringMusic(v).total + .3; }
         function stopRingPreview() {
             if (ringPreviewStop) { ringPreviewStop(); ringPreviewStop = null; }
         }
-        function playRingPreview() {
+        function playRingPreview(kind = 'ring') {
             stopRingPreview();
             const hadTitle = !!titleMusicInterval;
             if (hadTitle) stopTitleMusic();
-            const stop = startCallTone('ring', 2);
+            const stop = startCallTone(kind, 2);
             let done = false;
             const finish = () => {
                 if (done) return;
@@ -8918,7 +8965,7 @@
                 stop();
                 if (hadTitle && !titleMusicInterval) playTitleMusic();
             };
-            const wait = setTimeout(finish, ringPreviewLen() * 1000);
+            const wait = setTimeout(finish, ringPreviewLen(kind) * 1000);
             ringPreviewStop = finish;
         }
         function playCallBurst(kind, out) {
@@ -8950,7 +8997,7 @@
                     };
                     try { if (!audioCtx) initAudio(); } catch (e) {}
                     if (!soundEnabled || !audioCtx || !masterGain) return stop;
-                    if (kind === 'ring' && getRingtone() !== '1') return startRingSong(!!times);
+                    if (callChoice(kind) !== '1') return startRingSong(!!times, callChoice(kind));
                     out = audioCtx.createGain();
                     out.connect(masterGain);
                     const burst = () => {
@@ -9005,8 +9052,8 @@
             { label: '핵미사일', name: 'nuke', len: 1.5, play: () => playNukeSound() },
             { label: '스테이지 클리어', name: 'stage_clear', midiProgram: 0, data: () => ({ drum: 0, tracks: stageClearTracks() }), play: () => playClearOnce(stageClearTracks()) },
             { label: '보스 잡음', name: 'boss_clear', data: () => BOSS_CLEAR_BGM, play: () => playClearOnce(BOSS_CLEAR_BGM.tracks) },
-                        { label: '통화 연결', name: 'call_ringback', len: 4, play: () => { startCallTone('ringback', 2); } },
-                        { label: '전화벨', name: 'phone_ring', get len() { return ringPreviewLen(); }, play: () => playRingPreview() },
+                        { label: '통화 연결', name: 'call_ringback', get len() { return ringPreviewLen('ringback'); }, play: () => playRingPreview('ringback') },
+                        { label: '전화벨', name: 'phone_ring', get len() { return ringPreviewLen('ring'); }, play: () => playRingPreview('ring') },
                         { label: '송충이 소리', name: 'centipede_buzz', len: 1.5, play: () => playCentipedeBuzz() },
             { label: '리프트', name: 'lift', len: 6, play: () => { initAudio(); playLiftSound(audioCtx.currentTime + 0.05, 5); } },
             { label: '종착역 경보기', name: 'last_station_alarm', len: 32, play: () => playLastStationAlarm() },
@@ -10173,6 +10220,11 @@
             const lower = text.toLowerCase();
             const n = lower.replace(/\s+/g, '').replace(/[!?.~,、。]/g, '');
             const has = (...keys) => keys.some(k => n.includes(k));
+            if (/^(ricecall|라이스콜|rice콜|라이스call)$/.test(n) || (/(ricecall|라이스콜|rice콜|라이스call)/.test(n) && /설정|열|켜|들어/.test(n))) {
+            rpAdd('bot', '알겠습니다');
+            rpSpeakText('알겠습니다', () => { closePrompt(true); openRiceCallSettings(); });
+            return;
+            }
             if (/틀어|들려|불러|재생|켜/.test(n)) {
                 const card = rpFindCard(text);
                 if (card) {
@@ -10388,6 +10440,48 @@
             } catch (e) {}
             syncSettingsUI();
         }
+        let rcsOpen = false;
+        let rcsRestore = null;
+        let rcsStopVib = null;
+        let rcsVibTimer = null;
+        const rcsOverlay = document.getElementById('rcs-overlay');
+        function stopRcsVib() {
+        clearTimeout(rcsVibTimer);
+        if (rcsStopVib) { rcsStopVib(); rcsStopVib = null; }
+        }
+        function openRiceCallSettings() {
+        if (rcsOpen || settingsOpen || promptOpen) return;
+        rcsOpen = true;
+        rcsRestore = pauseForOverlay();
+        document.getElementById('rcs-ringtone').value = getRingtone();
+        document.getElementById('rcs-vib').value = getCallVib();
+        document.getElementById('rcs-ringback').value = getRingback();
+        rcsOverlay.hidden = false;
+        }
+        function closeRiceCallSettings() {
+        if (!rcsOpen) return;
+        rcsOpen = false;
+        stopRingPreview();
+        stopRcsVib();
+        rcsOverlay.hidden = true;
+        const r = rcsRestore;
+        rcsRestore = null;
+        resumeFromOverlay(r);
+        }
+        [['rcs-ringtone', RING_KEY, 'ring'], ['rcs-ringback', RINGBACK_KEY, 'ringback'], ['rcs-vib', CALL_VIB_KEY, null]].forEach(([id, key, kind]) => {
+        const sel = document.getElementById(id);
+        sel.addEventListener('change', () => {
+        try { localStorage.setItem(key, sel.value); } catch (e) {}
+        if (kind) return playRingPreview(kind);
+        stopRcsVib();
+        const c = callVibCycle(sel.value);
+        rcsStopVib = startCallVib();
+        rcsVibTimer = setTimeout(stopRcsVib, Math.min(c.period, c.pattern.reduce((a, b) => a + b, 0)) + 50);
+        });
+        });
+        document.getElementById('rcs-close').addEventListener('click', closeRiceCallSettings);
+        rcsOverlay.addEventListener('click', e => { if (e.target === rcsOverlay) closeRiceCallSettings(); });
+        window.addEventListener('keydown', e => { if (rcsOpen && e.key === 'Escape') closeRiceCallSettings(); });
         function openSettings() {
             if (settingsOpen || promptOpen) return;
             settingsOpen = true;
@@ -11657,7 +11751,7 @@
         #fr-call[hidden] { display: none; }
         #fr-call p { margin: 10px 0; }
         #fr-call select { padding: 4px 8px; margin-bottom: 6px; }
-        #fr-call.talk { left: auto; right: 8px; top: 64px; transform: none; width: 200px; }
+        #fr-call.talk { left: auto; right: 8px; top: 104px; max-height: calc(100% - 180px); transform: none; width: 200px; }
         #fr-call video { display: block; margin: 0 auto 6px; background: #000; border-radius: 8px; object-fit: cover; }
         #fr-call .fr-call-remote { width: 100%; aspect-ratio: 4 / 3; }
         #fr-call .fr-call-local { width: 45%; aspect-ratio: 4 / 3; transform: scaleX(-1); }
@@ -12064,6 +12158,7 @@ if (riceCall === c) call.answer(view || undefined);
 function callDial(pid, video) {
 if (riceCall || mode !== 'playing' || !players[pid] || players[pid].left) return callHide();
 callNew(pid, 'out', video);
+if (getRingback() !== '1') { stopBGM(); riceCall.bgmOff = true; }
 riceCall.stop = startCallTone('ringback');
 callShow(riceCall.nick + tx('에게 전화를 거는 중...'), [[tx('취소'), function () { callEnd(true); }]], null, video);
 callMedia();
@@ -12103,7 +12198,9 @@ if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
     if (riceCall || mode !== 'playing' || !players[from]) { callSend('busy', from); return; }
     callNew(from, 'in', m.video);
     if (getRingtone() !== '1') { stopBGM(); riceCall.bgmOff = true; }
-    riceCall.stop = startCallTone('ring');
+    var stopTone = startCallTone('ring');
+    var stopVib = startCallVib();
+    riceCall.stop = function () { stopTone(); stopVib(); };
     closeChat();
     callShow(riceCall.nick + tx('님이 전화를 걸었습니다.'), [
     [tx('받기'), function () { callTalk(); callMedia(); callSend('accept', from); }],
@@ -14034,7 +14131,7 @@ if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
             '<canvas id="fr-canvas" width="1280" height="720"></canvas>' +
             '<button id="fr-exit" type="button" aria-label="닫기">✕</button>' +
             '<button id="fr-go" type="button" hidden>이 친구들과 시작</button>' +
-            '<div id="fr-tools"><button id="fr-chat-btn" type="button" aria-label="채팅">✏</button><button id="fr-mic-btn" type="button" aria-label="마이크">🎤</button><button id="fr-call-btn" type="button" aria-label="rice call">📞</button><button id="fr-ann-btn" type="button" aria-label="안내방송">🎛</button></div>' +
+            '<div id="fr-tools"><button id="fr-chat-btn" type="button" aria-label="채팅">✏</button><button id="fr-mic-btn" type="button" aria-label="마이크">🎤</button><button id="fr-call-btn" type="button" aria-label="전화" title="전화">📞</button><button id="fr-ann-btn" type="button" aria-label="안내방송">🎛</button></div>' +
             '<div id="fr-chat" hidden><div class="fr-chat-head"><span>채팅</span><button id="fr-chat-close" type="button" aria-label="닫기">✕</button></div><div id="fr-chat-log"></div><div class="fr-chat-row"><input id="fr-chat-input" type="text" maxlength="120" placeholder="메시지를 입력하세요" autocomplete="off"><button id="fr-chat-send" type="button" aria-label="보내기">✈</button></div></div>' +
             '<div id="fr-panel" hidden><button id="fr-panel-close" type="button" aria-label="닫기">✕</button><p id="fr-panel-text"></p></div>' +
             '<div id="fr-controls" hidden>' +
@@ -14106,14 +14203,6 @@ if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
         if (friendBtn) friendBtn.addEventListener('click', startHost);
     }
     function bindSettings() {
-    var ringSel = document.getElementById('st-ringtone');
-    if (ringSel) {
-    ringSel.value = getRingtone();
-    ringSel.addEventListener('change', function () {
-    try { localStorage.setItem(RING_KEY, ringSel.value); } catch (e) {}
-    playRingPreview();
-    });
-    }
             var input = document.getElementById('st-nick');
         var save = document.getElementById('st-nick-save');
         if (!input || !save) return;
@@ -14167,9 +14256,14 @@ if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
         e.stopImmediatePropagation();
         return;
         }
+        if (!e.repeat && !chatOpen && !annOpen && (e.key === 'v' || e.key === 'V' || e.code === 'KeyV')) {
+        if (mode === 'playing' && !riceCall) callPickList();
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+        }
         if (!e.repeat && !chatOpen && (e.key === 'c' || e.key === 'C')) {
-        if (mode === 'playing') { if (!riceCall) callPickList(); }
-        else openChat();
+        openChat();
             e.preventDefault();
             e.stopImmediatePropagation();
             return;
