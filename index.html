@@ -9065,7 +9065,8 @@
             { label: '친구 나감', name: 'friend_out', file: 'friend_out.mp3', play: () => rpPlayAudio(new Audio('friend_out.mp3')) },
             { label: '시간 임박', name: 'hurry_up', file: 'hurry_up.mp3', play: () => rpPlayAudio(new Audio('hurry_up.mp3')) },
             { label: '휘슬', name: 'whisle', file: 'whisle.mp3', play: () => rpPlayAudio(new Audio('whisle.mp3')) },
-            { label: '에러 큐브', name: 'error_cube_sound', file: 'error_cube_sound.mp3', play: () => rpPlayAudio(new Audio('error_cube_sound.mp3')) }
+            { label: '에러 큐브', name: 'error_cube_sound', file: 'error_cube_sound.mp3', play: () => rpPlayAudio(new Audio('error_cube_sound.mp3')) },
+            { label: '에러 큐브 과부하', name: 'error_cube_overload', file: 'error_cube_overload.MP3', play: () => rpPlayAudio(new Audio('error_cube_overload.MP3')) }
         ];
         function rpPlayAudio(audio) {
             try {
@@ -9088,6 +9089,20 @@
             51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '비', 63: '비', 65: '강한 비', 71: '눈', 73: '눈', 75: '폭설',
             77: '진눈깨비', 80: '소나기', 81: '소나기', 82: '강한 소나기', 85: '눈 소나기', 86: '강한 눈 소나기',
             95: '뇌우', 96: '뇌우', 99: '뇌우' };
+        function josaRaNeun(w) {
+        const c = w.charCodeAt(w.length - 1);
+        if (c < 0xAC00 || c > 0xD7A3) return '라는';
+        return ((c - 0xAC00) % 28) ? '이라는' : '라는';
+        }
+        function rpPlayOverload() {
+        try { const a = new Audio('error_cube_overload.MP3'); a.playbackRate = 1; a.loop = false; a.play().catch(() => {}); } catch (e) {}
+        }
+        function rpPlace(raw) {
+        const m = raw.replace(/[?!.~]+/g, '').trim().match(/^(.+?)\s*날씨/);
+        if (!m) return '';
+        return m[1].trim().replace(/(의|은|는|이|가|에서|에|좀)$/, '').trim();
+        }
+        const RP_GENERIC_PLACE = ['오늘', '지금', '현재', '내', '우리', '여기', '이곳', '현재위치', '내위치', '지금위치', '이', '그', '저', '내일', '모레', '주말'];
         function josaEun(w) {
             const c = w.charCodeAt(w.length - 1);
             return ((c - 0xAC00) % 28) ? '은' : '는';
@@ -9112,13 +9127,26 @@
                 fetchWeatherAt(region[1], region[2], region[0] + josaEun(region[0]) + ' 현재 ');
                 return;
             }
+            const place = rpPlace(raw);
+            if (place && !RP_GENERIC_PLACE.includes(place.replace(/\s+/g, ''))) {
+            fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(place) + '&count=1&language=ko&format=json')
+            .then(r => { if (!r.ok) throw new Error('geo'); return r.json(); })
+            .then(d => {
+            const g = d.results && d.results[0];
+            if (!g) { rpAdd('bot', place + josaRaNeun(place) + ' 지역은 없어요.'); return; }
+            fetchWeatherAt(g.latitude.toFixed(3), g.longitude.toFixed(3), place + josaEun(place) + ' 현재 ');
+            })
+            .catch(() => rpShowNotice('어라? 인터넷이 안 잡히는데요?', '인터넷을 연결해 주세요.', true));
+            return;
+            }
             if (!navigator.geolocation) {
-                rpAdd('bot', '이 기기에서는 위치를 쓸 수 없어요. 지역 이름과 함께 물어봐 주세요. 예: 부산 날씨');
-                return;
+            rpAdd('bot', '이 기기에서는 위치를 쓸 수 없어요. 지역 이름과 함께 물어봐 주세요. 예: 부산 날씨');
+            rpPlayOverload();
+            return;
             }
             navigator.geolocation.getCurrentPosition(
                 pos => fetchWeatherAt(pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3), '현재 위치는 '),
-                () => rpAdd('bot', '위치를 가져오지 못했어요. 위치 권한을 허용하거나, 지역 이름과 함께 물어봐 주세요. 예: 부산 날씨'),
+                () => { rpAdd('bot', '위치를 가져오지 못했어요. 위치 권한을 허용하거나, 지역 이름과 함께 물어봐 주세요. 예: 부산 날씨'); rpPlayOverload(); },
                 { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
             );
         }
@@ -10209,7 +10237,7 @@
                 cube.classList.remove('cube-pop');
                 void cube.offsetWidth;
                 cube.classList.add('cube-pop');
-                try { new Audio('error_cube_sound.mp3').play().catch(() => {}); } catch (e) {}
+                rpPlayOverload();
             }
             rpShowView('notice');
         }
@@ -13795,8 +13823,8 @@ if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
         if (errBox) errBox.hidden = true;
     }
     function showToast(big, small) {
-        if (big === GONE_BIG) playFile('friend_out.mp3');
-        playFile('error_cube_sound.mp3');
+        if (big === GONE_BIG) { playFile('friend_out.mp3'); rpPlayOverload(); }
+        else playFile('error_cube_sound.mp3');
         toastBig.textContent = tx(big);
         toastSmall.textContent = tx(small);
         toastBox.hidden = false;
