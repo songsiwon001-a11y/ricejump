@@ -9159,6 +9159,7 @@
                 .catch(() => rpAdd('bot', '검색에 실패했어요. 인터넷 연결을 확인해 주세요.'));
         }
         function rpSpeakText(text, done) {
+            text = rpCalmed(text);
             if (typeof window.ricaSpeak !== 'function') { if (done) done(); return; }
             const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
             const opts = {
@@ -9185,8 +9186,15 @@
             try { document.execCommand('copy'); done(); } catch (e) {}
             ta.remove();
         }
+        let rpScold = false;
+        const RP_CALM = '진정하십시오.';
+        const RP_SWEAR = /c발|[씨씌쒸]발|시발(?!점|역)|[씨시]팔|[씨시]빨|씨벌|시벌|씨바(?!람)|[ㅅㅆ]발|[ㅅㅆ]팔|ㅅㅂ|ㅆㅂ|ㅅㅃ|tlqkf|qudtls|[병븅븽빙뼝]신|벼엉신|ㅂㅅ|ㅄ|ㅂㅇㅅ|등신|머저리|또라이|돌아이|지랄|ㅈㄹ|염병|엠병|[개씹]새(끼|꺄)?|개세끼|개색[기히]|새끼야|이새끼|[이그저]새키|ㅅㄲ|ㄱㅅㄲ|씹[년놈할]|씹(?=창)|좆|좃|ㅈ같|존나|졸라(?!맨)|ㅈㄴ|썅|쌍놈|썅놈|호로|후레자식|미친(놈|년|새)|ㅁㅊ|닥쳐|ㄷㅊ|꺼져|ㄲㅈ|엿먹|니애미|느금마|니미럴|ㄴㅇㅁ|fuck|shit|bitch/g;
+        function rpCalmed(text) {
+        return rpScold && !text.startsWith('진정하십시오') ? RP_CALM + ' ' + text : text;
+        }
         function rpAdd(role, text, audioFile) {
-            const div = document.createElement('div');
+        if (role === 'bot') text = rpCalmed(text);
+                    const div = document.createElement('div');
             div.className = 'rp-msg ' + role;
             const body = document.createElement('div');
             body.textContent = text;
@@ -9207,7 +9215,7 @@
                 listenBtn.setAttribute('aria-label', '듣기');
                 listenBtn.title = '듣기';
                 listenBtn.textContent = '🔊';
-                listenBtn.addEventListener('click', () => { if (audioFile) rpPlayAudio(new Audio(audioFile)); else rpSpeakText(text); });
+                listenBtn.addEventListener('click', () => { if (audioFile) rpPlayAudio(new Audio(audioFile)); else { rpScold = false; rpSpeakText(text); } });
                 bar.appendChild(copyBtn);
                 bar.appendChild(listenBtn);
                 div.appendChild(bar);
@@ -9272,7 +9280,8 @@
             }
         }
         function openPrompt() {
-            if (promptOpen || settingsOpen) return;
+        rpScold = false;
+                    if (promptOpen || settingsOpen) return;
             promptOpen = true;
             promptRestore = pauseForOverlay();
             rpShowView('chat');
@@ -10220,6 +10229,18 @@
             const lower = text.toLowerCase();
             const n = lower.replace(/\s+/g, '').replace(/[!?.~,、。]/g, '');
             const has = (...keys) => keys.some(k => n.includes(k));
+            rpScold = n.search(RP_SWEAR) >= 0;
+            if (rpScold && !n.replace(RP_SWEAR, '').replace(/^[야이너아]+|[야이너아]+$/g, '')) {
+            rpAdd('bot', RP_CALM);
+            rpSpeakText(RP_CALM);
+            return;
+            }
+            if (n.includes('멍청') && !n.includes('해봐')) {
+            const reply = '제가 멍청하다고 느낄 정도였다니 불편을 드려 죄송해요. 저는 아직 생성형 llm이 아닌 일부 명령어만 처리하는 지능형 모델이라 그래요. ai를 전문적으로 사용하고 싶으시면 chatGPT나 gemini, claude 같은 다른 LLM을 사용하는 것을 추천해요.';
+            rpAdd('bot', reply);
+            rpSpeakText(reply);
+            return;
+            }
             if (/^(ricecall|라이스콜|rice콜|라이스call)$/.test(n) || (/(ricecall|라이스콜|rice콜|라이스call)/.test(n) && /설정|열|켜|들어/.test(n))) {
             rpAdd('bot', '알겠습니다');
             rpSpeakText('알겠습니다', () => { closePrompt(true); openRiceCallSettings(); });
