@@ -8433,7 +8433,7 @@
         }
         function lolPlay(rate) {
     if (!soundEnabled) return;
-    try { const a = new Audio('lol.mp3'); a.playbackRate = rate; a.play().catch(() => {}); } catch (e) {}
+    try { const a = new Audio('lol.mp3'); a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = rate; a.play().catch(() => {}); } catch (e) {}
     }
     function lolOnHit(amount, resetToStart, cause) {
     if (gameState.isDemo || !soundEnabled) return;
